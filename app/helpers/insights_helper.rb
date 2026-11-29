@@ -132,7 +132,7 @@ module InsightsHelper
       { text: t("insights.actions.net_worth_milestone"), href: reports_path }
     when "budget_at_risk", "budget_on_track"
       return nil unless insight.period_start
-      { text: t("insights.actions.budget"), href: budget_path(Budget.date_to_param(insight.period_start)) }
+      { text: t("insights.actions.budget"), href: budget_path(Budget.date_to_param(insight.period_start, family: insight.family)) }
     when "maintained_goal_depleted"
       goal = insight.family.goals.find_by(id: metadata["goal_id"])
       goal && { text: t("insights.actions.maintained_goal_depleted"), href: goal_path(goal) }
@@ -231,15 +231,16 @@ module InsightsHelper
         return facts["account"] || facts["name"]
       end
 
+      calendar = insight.family.calendar
       days = (end_date - start_date).to_i
       if rolling_period_insight?(insight) && start_date >= Date.current - 1
         t("insights.meta.next_n_days", count: days)
       elsif rolling_period_insight?(insight) && end_date >= Date.current - 1
         t("insights.meta.last_n_days", count: days)
-      elsif start_date == start_date.beginning_of_month && end_date == start_date.end_of_month
-        insight_month_name(start_date)
-      elsif start_date == start_date.beginning_of_month && end_date == end_date.end_of_month
-        t("insights.meta.date_range", from: insight_month_name(start_date), to: insight_month_name(end_date))
+      elsif calendar.month_boundary?(start_date) && end_date == calendar.end_of_month(start_date)
+        insight_month_name(start_date, calendar)
+      elsif calendar.month_boundary?(start_date) && end_date == calendar.end_of_month(end_date)
+        t("insights.meta.date_range", from: insight_month_name(start_date, calendar), to: insight_month_name(end_date, calendar))
       elsif start_date >= Date.current - 1
         t("insights.meta.next_n_days", count: days)
       elsif end_date >= Date.current - 1
@@ -249,8 +250,10 @@ module InsightsHelper
       end
     end
 
-    def insight_month_name(date)
-      I18n.l(date, format: date.year == Date.current.year ? "%B" : "%B %Y")
+    def insight_month_name(date, calendar)
+      return I18n.l(date, format: date.year == Date.current.year ? "%B" : "%B %Y") unless calendar.jalali?
+
+      calendar.year_label(date) == calendar.year_label(Date.current) ? calendar.short_month_label(date) : calendar.month_label(date)
     end
 
     def rolling_period_insight?(insight)

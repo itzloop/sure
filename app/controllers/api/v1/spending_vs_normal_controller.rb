@@ -25,8 +25,9 @@ class Api::V1::SpendingVsNormalController < Api::V1::BaseController
       # The whole current month; the comparison cuts an unfinished period to
       # today and compares it with the same days of earlier months.
       if params[:start_date].nil? && params[:end_date].nil?
+        calendar = current_resource_owner.family.calendar
         today = Date.current
-        return Period.custom(start_date: today.beginning_of_month, end_date: today.end_of_month)
+        return Period.custom(start_date: calendar.beginning_of_month(today), end_date: calendar.end_of_month(today))
       end
 
       start_date, end_date = parse_date(params[:start_date]), parse_date(params[:end_date])

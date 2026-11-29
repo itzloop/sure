@@ -14,6 +14,17 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "dashboard renders money flow and spending trend widgets for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+    calendar = @family.calendar
+    this_month = calendar.beginning_of_month(Date.current)
+
+    get root_path(money_flow_month: this_month.iso8601, spending_month: this_month.iso8601)
+
+    assert_response :ok
+    assert_match calendar.short_month_label(this_month), response.body
+  end
+
   test "dashboard renders the net worth chart as drag-selectable, opting it out of card drag-and-drop" do
     get root_path
 

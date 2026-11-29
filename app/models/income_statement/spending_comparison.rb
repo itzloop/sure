@@ -209,7 +209,7 @@ class IncomeStatement::SpendingComparison
 
     def baseline_windows
       @baseline_windows ||= (1..12).filter_map do |i|
-        start = period.start_date - i.months
+        start = income_statement.family.calendar.advance_months(period.start_date, -i)
         finish = start + (period_days - 1).days
         # A window that runs into the period would count the spending it's compared with
         Period.custom(start_date: start, end_date: finish) if start >= baseline_period.start_date && finish <= baseline_period.end_date

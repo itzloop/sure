@@ -26,16 +26,27 @@ class Budget < ApplicationRecord
            :total_rolled_over
 
   class << self
-    def date_to_param(date)
-      date.strftime(PARAM_DATE_FORMAT).downcase
+    # "%b-%Y" loses the day-of-month, which is fine when a budget always
+    # starts on the Gregorian 1st -- but a Jalali month start can fall
+    # anywhere in a Gregorian month (e.g. Azar 1403 starts Nov 21, 2024), so
+    # that format can't round-trip which Jalali month a param meant. Jalali
+    # budgets use the full ISO date instead; Gregorian params are unchanged.
+    def date_to_param(date, family: nil)
+      if family&.calendar&.jalali?
+        date.iso8601
+      else
+        date.strftime(PARAM_DATE_FORMAT).downcase
+      end
     end
 
     def param_to_date(param, family: nil)
-      base_date = Date.strptime(param, PARAM_DATE_FORMAT)
-      if family&.uses_custom_month_start?
+      if family&.calendar&.jalali?
+        Date.iso8601(param)
+      elsif family&.uses_custom_month_start?
+        base_date = Date.strptime(param, PARAM_DATE_FORMAT)
         Date.new(base_date.year, base_date.month, family.month_start_day)
       else
-        base_date.beginning_of_month
+        Date.strptime(param, PARAM_DATE_FORMAT).beginning_of_month
       end
     end
 
@@ -49,7 +60,7 @@ class Budget < ApplicationRecord
       if family.uses_custom_month_start?
         [ family.custom_month_start_for(date), family.custom_month_end_for(date) ]
       else
-        [ date.beginning_of_month, date.end_of_month ]
+        [ family.calendar.beginning_of_month(date), family.calendar.end_of_month(date) ]
       end
     end
 
@@ -91,8 +102,8 @@ class Budget < ApplicationRecord
 
     private
       def oldest_valid_budget_date(family)
-        two_years_ago = 2.years.ago.beginning_of_month
-        oldest_entry_date = family.oldest_entry_date.beginning_of_month
+        two_years_ago = family.calendar.beginning_of_month(family.calendar.advance_months(Date.current, -24))
+        oldest_entry_date = family.calendar.beginning_of_month(family.oldest_entry_date)
         [ two_years_ago, oldest_entry_date ].min
       end
 
@@ -100,7 +111,7 @@ class Budget < ApplicationRecord
         if family.uses_custom_month_start?
           family.current_custom_month_period.start_date + 2.years
         else
-          Date.current.beginning_of_month + 2.years
+          family.calendar.advance_months(family.calendar.beginning_of_month(Date.current), 24)
         end
       end
   end
@@ -110,7 +121,7 @@ class Budget < ApplicationRecord
   end
 
   def to_param
-    self.class.date_to_param(start_date)
+    self.class.date_to_param(start_date, family: family)
   end
 
   def sync_budget_categories
@@ -363,17 +374,17 @@ class Budget < ApplicationRecord
   end
 
   def previous_budget_param
-    previous_date = start_date - 1.month
+    previous_date = family.calendar.prev_month(start_date)
     return nil unless self.class.budget_date_valid?(previous_date, family: family)
 
-    self.class.date_to_param(previous_date)
+    self.class.date_to_param(previous_date, family: family)
   end
 
   def next_budget_param
-    next_date = start_date + 1.month
+    next_date = family.calendar.next_month(start_date)
     return nil unless self.class.budget_date_valid?(next_date, family: family)
 
-    self.class.date_to_param(next_date)
+    self.class.date_to_param(next_date, family: family)
   end
 
   def to_donut_segments_json

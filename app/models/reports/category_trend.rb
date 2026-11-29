@@ -91,21 +91,25 @@ class Reports::CategoryTrend
 
         while cursor <= last
           starts << cursor
-          cursor = granularity == "year" ? cursor.next_year : cursor.next_month
+          cursor = granularity == "year" ? calendar.next_year(cursor) : calendar.next_month(cursor)
         end
 
         starts
       end
     end
 
+    def calendar
+      statement.family.calendar
+    end
+
     def bucket_start(date)
-      granularity == "year" ? date.to_date.beginning_of_year : date.to_date.beginning_of_month
+      granularity == "year" ? calendar.beginning_of_year(date.to_date) : calendar.beginning_of_month(date.to_date)
     end
 
     # Clamp each bucket to the report period, so a custom range counts only
     # its own days.
     def bucket_period(start)
-      finish = granularity == "year" ? start.end_of_year : start.end_of_month
+      finish = granularity == "year" ? calendar.end_of_year(start) : calendar.end_of_month(start)
 
       Period.custom(
         start_date: [ start, period.start_date ].max,
@@ -114,10 +118,10 @@ class Reports::CategoryTrend
     end
 
     def bucket_label(start)
-      granularity == "year" ? start.year.to_s : I18n.l(start, format: :short_month_year)
+      granularity == "year" ? calendar.year_label(start) : calendar.month_label(start)
     end
 
     def bucket_short_label(start)
-      granularity == "year" ? start.year.to_s : I18n.l(start, format: "%b")
+      granularity == "year" ? calendar.year_label(start) : calendar.short_month_label(start)
     end
 end

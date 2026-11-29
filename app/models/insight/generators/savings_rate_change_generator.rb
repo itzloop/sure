@@ -14,11 +14,11 @@ class Insight::Generators::SavingsRateChangeGenerator < Insight::Generator
 
   def generate
     last_month = Period.last_month_for(family)
-    window_start = last_month.start_date - (WINDOW_MONTHS - 1).months
+    window_start = family.calendar.advance_months(last_month.start_date, -(WINDOW_MONTHS - 1))
     window = Period.custom(start_date: window_start, end_date: last_month.end_date)
 
     current_rate = savings_rate(window_start)
-    previous_rate = savings_rate(window_start - WINDOW_MONTHS.months)
+    previous_rate = savings_rate(family.calendar.advance_months(window_start, -WINDOW_MONTHS))
     return [] unless current_rate && previous_rate
 
     delta = current_rate - previous_rate
@@ -80,8 +80,8 @@ class Insight::Generators::SavingsRateChangeGenerator < Insight::Generator
     # [each month's income, the window's summed spending].
     def window_totals(start_date)
       months = Array.new(WINDOW_MONTHS) do |i|
-        month_start = start_date + i.months
-        Period.custom(start_date: month_start, end_date: month_start + 1.month - 1.day)
+        month_start = family.calendar.advance_months(start_date, i)
+        Period.custom(start_date: month_start, end_date: family.calendar.end_of_month(month_start))
       end
 
       [
@@ -94,8 +94,8 @@ class Insight::Generators::SavingsRateChangeGenerator < Insight::Generator
     # (a custom month start) the window's dates, which month names would
     # misreport.
     def window_bound(month_start, date)
-      if month_start == month_start.beginning_of_month
-        I18n.l(month_start, format: "%B")
+      if family.calendar.month_boundary?(month_start)
+        family.calendar.jalali? ? family.calendar.short_month_label(month_start) : I18n.l(month_start, format: "%B")
       else
         I18n.l(date, format: :short)
       end

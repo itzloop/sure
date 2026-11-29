@@ -52,6 +52,28 @@ class IncomeStatement::CashFlowTest < ActiveSupport::TestCase
     assert_equal "2024-01-31", result[:spending_comparison][:comparison_end_date]
   end
 
+  test "uses Jalali month boundaries and day-of-month for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+    azar_start = Date.new(2024, 11, 21) # 1403-09-01
+    create_transaction(account: @account, amount: 10, date: Date.new(2024, 11, 25)) # Azar, current period
+    create_transaction(account: @account, amount: 20, date: Date.new(2024, 10, 22)) # Aban 1 (previous period)
+
+    result = summary(month: azar_start, as_of: Date.new(2024, 12, 5))
+
+    assert_equal azar_start.iso8601, result[:period][:start_date]
+    assert_equal Date.new(2024, 12, 5).iso8601, result[:period][:end_date] # clamped to as_of
+    assert_equal Date.new(2024, 10, 22).iso8601, result[:spending_comparison][:previous_period][:start_date]
+    assert_equal Date.new(2024, 11, 20).iso8601, result[:spending_comparison][:previous_period][:end_date]
+    # as_of (Dec 5) is the 15th day of Azar, so the comparison lines up with Aban's 15th day.
+    assert_equal 15, result[:spending_comparison][:current].size
+    assert_equal "20.0", result[:spending_comparison][:comparison_total]
+  end
+
+  test "rejects a Gregorian month start that is not a Jalali month boundary" do
+    @family.update!(calendar_system: "jalali")
+    assert_raises(ArgumentError) { summary(month: Date.new(2024, 12, 1)) }
+  end
+
   test "rejects future and nonfirst month" do
     assert_raises(ArgumentError) { summary(month: Date.new(2025, 1, 1)) }
     assert_raises(ArgumentError) { summary(month: Date.new(2024, 2, 2)) }

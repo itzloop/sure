@@ -25,11 +25,12 @@ class Api::V1::CashFlowsController < Api::V1::BaseController
       end
       period = Period.custom(start_date: start_date, end_date: end_date)
     else
-      month = params[:month].nil? ? today.beginning_of_month : parse_date(params[:month])
-      unless month && month.day == 1 && month <= today
-        return invalid_query("invalid_month", "month must be a non-future ISO first day (YYYY-MM-01)")
+      calendar = current_resource_owner.family.calendar
+      month = params[:month].nil? ? calendar.beginning_of_month(today) : parse_date(params[:month])
+      unless month && calendar.month_boundary?(month) && month <= today
+        return invalid_query("invalid_month", "month must be a non-future first day of a calendar month")
       end
-      period = Period.custom(start_date: month, end_date: [ month.end_of_month, today ].min)
+      period = Period.custom(start_date: month, end_date: [ calendar.end_of_month(month), today ].min)
     end
 
     if params[:view] == "sankey"

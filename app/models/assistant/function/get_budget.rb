@@ -163,11 +163,10 @@ class Assistant::Function::GetBudget < Assistant::Function
     end
 
     def shift_months(date, n)
-      shifted = date >> n
       if family.uses_custom_month_start?
-        family.custom_month_start_for(shifted)
+        family.custom_month_start_for(date >> n)
       else
-        shifted.beginning_of_month
+        family.calendar.advance_months(date, n)
       end
     end
 

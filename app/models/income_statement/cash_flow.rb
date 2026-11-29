@@ -2,9 +2,10 @@
 # The client never needs to download transaction history to reproduce these rules.
 class IncomeStatement::CashFlow
   def initialize(statement, month:, as_of: Date.current, time_zone: Time.zone.tzinfo.identifier, include_sankey: false)
-    raise ArgumentError, "month must be a non-future first day" unless month.day == 1 && month <= as_of
-
     @statement = statement
+    @calendar = statement.family.calendar
+    raise ArgumentError, "month must be a non-future first day" unless @calendar.month_boundary?(month) && month <= as_of
+
     @month = month
     @as_of = as_of
     @time_zone = time_zone
@@ -12,15 +13,15 @@ class IncomeStatement::CashFlow
   end
 
   def as_json(*)
-    current_period = Period.custom(start_date: @month, end_date: [ @month.end_of_month, @as_of ].min)
-    previous_month = @month.prev_month
-    previous_period = Period.custom(start_date: previous_month, end_date: previous_month.end_of_month)
+    current_period = Period.custom(start_date: @month, end_date: [ @calendar.end_of_month(@month), @as_of ].min)
+    previous_month = @calendar.prev_month(@month)
+    previous_period = Period.custom(start_date: previous_month, end_date: @calendar.end_of_month(previous_month))
     totals = @statement.totals_for(current_period)
     income = totals.income_money.amount
     spending = totals.expense_money.amount
     current = cumulative_series(current_period)
     previous = cumulative_series(previous_period)
-    comparison_day = @month == @as_of.beginning_of_month ? [ @as_of.day, previous.size ].min : previous.size
+    comparison_day = @month == @calendar.beginning_of_month(@as_of) ? [ @calendar.day_of_month(@as_of), previous.size ].min : previous.size
     previous_total = previous.fetch(comparison_day - 1).fetch(:amount).to_d
     current_total = current.last.fetch(:amount).to_d
 

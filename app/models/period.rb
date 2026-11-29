@@ -17,7 +17,7 @@ class Period
       comparison_label: "vs. yesterday"
     },
     "current_week" => {
-      date_range: -> { [ Date.current.beginning_of_week, Date.current ] },
+      date_range: -> { [ Current.family&.calendar&.beginning_of_week(Date.current) || Date.current.beginning_of_week, Date.current ] },
       label_short: "WTD",
       label: "Current Week",
       comparison_label: "vs. start of week"
@@ -29,13 +29,20 @@ class Period
       comparison_label: "vs. last week"
     },
     "current_month" => {
-      date_range: -> { [ Date.current.beginning_of_month, Date.current ] },
+      date_range: -> { [ Current.family&.calendar&.beginning_of_month(Date.current) || Date.current.beginning_of_month, Date.current ] },
       label_short: "MTD",
       label: "Current Month",
       comparison_label: "vs. start of month"
     },
     "last_month" => {
-      date_range: -> { [ 1.month.ago.beginning_of_month.to_date, 1.month.ago.end_of_month.to_date ] },
+      date_range: -> {
+        if (calendar = Current.family&.calendar)
+          last_month = calendar.prev_month(Date.current)
+          [ calendar.beginning_of_month(last_month), calendar.end_of_month(last_month) ]
+        else
+          [ 1.month.ago.beginning_of_month.to_date, 1.month.ago.end_of_month.to_date ]
+        end
+      },
       label_short: "LM",
       label: "Last Month",
       comparison_label: "vs. last month"
@@ -53,7 +60,7 @@ class Period
       comparison_label: "vs. last quarter"
     },
     "current_year" => {
-      date_range: -> { [ Date.current.beginning_of_year, Date.current ] },
+      date_range: -> { [ Current.family&.calendar&.beginning_of_year(Date.current) || Date.current.beginning_of_year, Date.current ] },
       label_short: "YTD",
       label: "Current Year",
       comparison_label: "vs. start of year"
@@ -126,23 +133,39 @@ class Period
       all.map { |period| [ period.label_short, period.key ] }
     end
 
+    # Explicit `family:` rather than relying on `Current.family`: insight
+    # generators call this for a background job's target family, which may
+    # not be the thread's `Current.family`.
     def current_month_for(family)
-      return from_key("current_month") unless family&.uses_custom_month_start?
+      return from_key("current_month") unless family
 
-      # Keep the semantic key so callers (e.g. the period picker) can identify
-      # this as "current month" even though the date range is custom.
-      custom_period = family.current_custom_month_period
-      new(key: "current_month", start_date: custom_period.start_date, end_date: custom_period.end_date)
+      if family.uses_custom_month_start?
+        # Keep the semantic key so callers (e.g. the period picker) can
+        # identify this as "current month" even though the date range is custom.
+        custom_period = family.current_custom_month_period
+        new(key: "current_month", start_date: custom_period.start_date, end_date: custom_period.end_date)
+      elsif family.calendar.jalali?
+        new(key: "current_month", start_date: family.calendar.beginning_of_month(Date.current), end_date: Date.current)
+      else
+        from_key("current_month")
+      end
     end
 
     def last_month_for(family)
-      return from_key("last_month") unless family&.uses_custom_month_start?
+      return from_key("last_month") unless family
 
-      current_start = family.custom_month_start_for(Date.current)
-      last_month_date = current_start - 1.day
-      start_date = family.custom_month_start_for(last_month_date)
-      end_date = family.custom_month_end_for(last_month_date)
-      new(key: "last_month", start_date: start_date, end_date: end_date)
+      if family.uses_custom_month_start?
+        current_start = family.custom_month_start_for(Date.current)
+        last_month_date = current_start - 1.day
+        start_date = family.custom_month_start_for(last_month_date)
+        end_date = family.custom_month_end_for(last_month_date)
+        new(key: "last_month", start_date: start_date, end_date: end_date)
+      elsif family.calendar.jalali?
+        last_month = family.calendar.prev_month(Date.current)
+        new(key: "last_month", start_date: family.calendar.beginning_of_month(last_month), end_date: family.calendar.end_of_month(last_month))
+      else
+        from_key("last_month")
+      end
     end
   end
 

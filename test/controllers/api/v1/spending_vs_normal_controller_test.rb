@@ -27,6 +27,20 @@ class Api::V1::SpendingVsNormalControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "defaults to the current Jalali month to date for a jalali family" do
+    @user.family.update!(calendar_system: "jalali")
+    calendar = @user.family.calendar
+
+    travel_to Date.new(2024, 12, 10) do # 1403-09-20
+      get "/api/v1/spending_vs_normal", headers: api_headers(@auth)
+
+      assert_response :success
+      assert_equal({ "start_date" => "2024-11-21", "end_date" => "2024-12-10" }, response.parsed_body["period"])
+      assert response.parsed_body["in_progress"]
+      assert calendar.month_boundary?(Date.parse(response.parsed_body["period"]["start_date"]))
+    end
+  end
+
   test "returns the period's spending per category against normal" do
     @user.family.entries.where(entryable_type: "Transaction").destroy_all
     account = accounts(:depository)

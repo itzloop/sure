@@ -17,7 +17,8 @@ class Assistant::Function::GetIncomeStatement < Assistant::Function
 
         Spending trends and comparisons:
         - Month over month: pass group_by: "month" for a monthly_series
-          (calendar months, unlike get_budget which honors a custom month start)
+          (the family's calendar months, unlike get_budget which honors a
+          custom month start day)
         - Versus the prior period: pass compare_previous_period: true
         - Per account: pass account_ids from get_accounts (totals only; the
           category breakdown is family-wide and is omitted with this filter)
@@ -173,10 +174,11 @@ class Assistant::Function::GetIncomeStatement < Assistant::Function
 
     def month_buckets(period)
       cursor = period.start_date
+      calendar = family.calendar
 
       [].tap do |buckets|
         while cursor <= period.end_date
-          bucket_end = [ cursor.end_of_month, period.end_date ].min
+          bucket_end = [ calendar.end_of_month(cursor), period.end_date ].min
           buckets << Period.custom(start_date: cursor, end_date: bucket_end)
           cursor = bucket_end + 1.day
         end

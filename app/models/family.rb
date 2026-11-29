@@ -154,6 +154,7 @@ class Family < ApplicationRecord
   validates :locale, inclusion: { in: I18n.available_locales.map(&:to_s) }
   validates :date_format, inclusion: { in: DATE_FORMATS.map(&:last) }
   validates :month_start_day, inclusion: { in: 1..28 }
+  validates :calendar_system, inclusion: { in: %w[gregorian jalali] }
   validates :moniker, inclusion: { in: MONIKERS }
   validates :default_account_sharing, inclusion: { in: SHARING_DEFAULTS }
   validates :personal_budgets, inclusion: { in: [ true, false ] }
@@ -319,8 +320,18 @@ class Family < ApplicationRecord
     time.in_time_zone(zone || Time.zone).to_date
   end
 
+  # Not memoized: building a Calendar is plain object allocation, no I/O, and
+  # memoizing would risk serving a stale calendar_system after an in-request
+  # update (e.g. the settings form that writes this very attribute).
+  def calendar
+    Calendar.for(self)
+  end
+
+  # Jalali months don't share the Gregorian month's shape, so a day-of-month
+  # custom start (e.g. "the 15th") doesn't translate -- the two settings are
+  # mutually exclusive, and Jalali always starts its month on day 1.
   def uses_custom_month_start?
-    month_start_day != 1
+    month_start_day != 1 && calendar_system != "jalali"
   end
 
   def custom_month_start_for(date)

@@ -892,6 +892,22 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # The row's detail once described the SERIES definition while the bill's
+  test "the drawer's history groups payments by Jalali month and year for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+    calendar = @family.calendar
+    this_month = calendar.beginning_of_month(Date.current)
+
+    bill = create_bill(name: "Power Co", amount: 80)
+    occurrence = bill.recurring_occurrences.create!(
+      family: @family, original_due_on: this_month, due_on: this_month, currency: "USD"
+    )
+    RecurringTransaction::Allocator.new(occurrence).allocate!(amount: "80")
+
+    get_bill_history(bill)
+    assert_response :success
+    assert_match calendar.year_label(this_month), response.body
+  end
+
   # detail described the current occurrence, so an overdue bill greeted you
   # with "Next payment" in one surface and "Overdue" in the other.
   test "the drawer and the bill's page tell the same story about an overdue bill" do

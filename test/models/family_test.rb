@@ -1006,3 +1006,38 @@ class FamilyTest < ActiveSupport::TestCase
       user.update!(preferences: (user.preferences || {}).merge("preview_features_enabled" => enabled))
     end
 end
+
+class FamilyCalendarTest < ActiveSupport::TestCase
+  setup do
+    @family = families(:dylan_family)
+  end
+
+  test "defaults to the gregorian calendar" do
+    assert_equal "gregorian", @family.calendar_system
+    assert_not @family.calendar.jalali?
+  end
+
+  test "calendar_system only accepts gregorian or jalali" do
+    @family.calendar_system = "hijri"
+    assert_not @family.valid?
+    assert_includes @family.errors[:calendar_system], "is not included in the list"
+
+    @family.calendar_system = "jalali"
+    assert @family.valid?
+  end
+
+  test "calendar reflects the current calendar_system, not memoized across an update" do
+    assert_equal "gregorian", @family.calendar.system
+
+    @family.update!(calendar_system: "jalali")
+    assert_equal "jalali", @family.calendar.system
+  end
+
+  test "uses_custom_month_start? ignores month_start_day under the Jalali calendar" do
+    @family.update!(month_start_day: 15)
+    assert @family.uses_custom_month_start?
+
+    @family.update!(calendar_system: "jalali")
+    assert_not @family.uses_custom_month_start?
+  end
+end

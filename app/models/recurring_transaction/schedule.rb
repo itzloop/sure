@@ -25,7 +25,7 @@ class RecurringTransaction
     Rule = Data.define(:frequency, :interval, :day_of_month, :weekday, :weekday_ordinal, :month_of_year)
 
     attr_reader :rules, :anchor_date, :weekend_adjust, :end_mode, :end_on, :end_after_count,
-                :expected_day_of_month
+                :expected_day_of_month, :calendar
 
     def self.for(recurring_transaction)
       new(
@@ -44,12 +44,13 @@ class RecurringTransaction
         weekend_adjust: recurring_transaction.weekend_adjust,
         end_mode: recurring_transaction.end_mode,
         end_on: recurring_transaction.end_on,
-        end_after_count: recurring_transaction.end_after_count
+        end_after_count: recurring_transaction.end_after_count,
+        calendar: recurring_transaction.family.calendar
       )
     end
 
     def initialize(expected_day_of_month:, rules: [], anchor_date: nil, weekend_adjust: "none",
-                   end_mode: "never", end_on: nil, end_after_count: nil)
+                   end_mode: "never", end_on: nil, end_after_count: nil, calendar: Calendar.new(system: "gregorian"))
       @expected_day_of_month = expected_day_of_month
       @rules = rules.presence || [ implicit_monthly_rule ]
       @anchor_date = anchor_date
@@ -57,6 +58,7 @@ class RecurringTransaction
       @end_mode = end_mode
       @end_on = end_on
       @end_after_count = end_after_count
+      @calendar = calendar
 
       if @rules.any? { |rule| rule.interval > 1 } && @anchor_date.nil?
         raise ArgumentError, "an anchor_date is required when a rule repeats every 2 or more periods"
@@ -333,6 +335,12 @@ class RecurringTransaction
       end
 
       def monthly_occurrences(rule, start_date, end_date)
+        # ponytail: a day-of-month rule under a Jalali family steps through
+        # Jalali months (below); an nth-weekday rule (weekday_ordinal) always
+        # steps through Gregorian months -- Jalali weekday-ordinal support is
+        # a follow-up, not yet needed by any series created through the UI.
+        return jalali_monthly_occurrences(rule, start_date, end_date) if calendar.jalali? && rule.day_of_month.present?
+
         reference_month = month_index(anchor_date || start_date)
 
         occurrences = []
@@ -345,6 +353,34 @@ class RecurringTransaction
           month = month.next_month
         end
         occurrences
+      end
+
+      def jalali_monthly_occurrences(rule, start_date, end_date)
+        reference_jy, reference_jm, = Calendar::JalaliDate.to_jalali(anchor_date || start_date)
+        reference_index = reference_jy * 12 + reference_jm
+
+        start_jy, start_jm, = Calendar::JalaliDate.to_jalali(start_date)
+        month = Calendar::JalaliDate.from_jalali(start_jy, start_jm, 1)
+
+        occurrences = []
+        while month <= end_date
+          jy, jm, = Calendar::JalaliDate.to_jalali(month)
+          if (jy * 12 + jm - reference_index) % rule.interval == 0
+            date = jalali_date_in_month(rule, jy, jm)
+            occurrences << date if date && date >= start_date && date <= end_date
+          end
+          month = calendar.next_month(month)
+        end
+        occurrences
+      end
+
+      # The rule's day-of-month within Jalali year/month jy/jm, clamped into
+      # short months the same way date_in_month clamps Gregorian ones.
+      def jalali_date_in_month(rule, jy, jm)
+        days_in_month = Calendar::JalaliDate.days_in_month(jy, jm)
+        return Calendar::JalaliDate.from_jalali(jy, jm, days_in_month) if rule.day_of_month == RecurrenceRule::LAST
+
+        Calendar::JalaliDate.from_jalali(jy, jm, [ rule.day_of_month, days_in_month ].min)
       end
 
       def yearly_occurrences(rule, start_date, end_date)

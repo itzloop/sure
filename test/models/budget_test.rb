@@ -7,6 +7,33 @@ class BudgetTest < ActiveSupport::TestCase
     @family = families(:empty)
   end
 
+  test "period_for uses Jalali month boundaries for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+
+    start_date, end_date = Budget.period_for(Date.new(2024, 12, 10), family: @family)
+    assert_equal Date.new(2024, 11, 21), start_date # 1403-09-01
+    assert_equal Date.new(2024, 12, 20), end_date # 1403-09-30
+  end
+
+  test "date_to_param/param_to_date round-trip a Jalali budget's exact start date" do
+    @family.update!(calendar_system: "jalali")
+    start_date = Date.new(2024, 11, 21) # 1403-09-01, not the 1st of its Gregorian month
+
+    param = Budget.date_to_param(start_date, family: @family)
+    assert_equal start_date, Budget.param_to_date(param, family: @family)
+  end
+
+  test "previous_budget_param/next_budget_param step by Jalali months for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+
+    travel_to Date.new(2025, 1, 15) do # keeps both probe dates inside the 2-year window
+      budget = Budget.find_or_bootstrap(@family, start_date: Date.new(2024, 12, 10))
+
+      assert_equal Date.new(2024, 10, 22), Budget.param_to_date(budget.previous_budget_param, family: @family) # 1403-08-01
+      assert_equal Date.new(2024, 12, 21), Budget.param_to_date(budget.next_budget_param, family: @family) # 1403-10-01
+    end
+  end
+
   test "budget_date_valid? allows going back 2 years even without entries" do
     two_years_ago = 2.years.ago.beginning_of_month
     assert Budget.budget_date_valid?(two_years_ago, family: @family)

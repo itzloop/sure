@@ -262,26 +262,36 @@ class BillsController < ApplicationController
     # The bill's financial story: a year of payments by month, per-year totals,
     # and where the money last came from. Three grouped aggregates, which is
     # why they no longer run every time a row is opened.
+    # Buckets by exact day in SQL (calendar-agnostic) and aggregates into
+    # months/years here via Calendar -- date_trunc('month'/'year', ...) only
+    # matches a Gregorian boundary, so a Jalali family's months/years are
+    # computed the same way the rest of the app does, not in SQL.
     def load_deep_extras
       confirmed = confirmed_allocations
+      calendar = Current.family.calendar
 
-      window_start = 11.months.ago.beginning_of_month.to_date
-      by_month = confirmed
-        .where("recurring_occurrences.due_on >= ?", window_start)
-        .group(Arel.sql("date_trunc('month', recurring_occurrences.due_on)"))
-        .sum(:allocated_amount)
-        .transform_keys(&:to_date)
+      window_start = calendar.advance_months(calendar.beginning_of_month(Date.current), -11)
+      daily_amounts = confirmed.where("recurring_occurrences.due_on >= ?", window_start).group(:due_on).sum(:allocated_amount)
+      by_month = daily_amounts.each_with_object(Hash.new(0)) { |(date, amount), acc| acc[calendar.beginning_of_month(date)] += amount }
 
       @payment_history = (0..11).map do |offset|
-        month = (window_start + offset.months)
+        month = calendar.advance_months(window_start, offset)
         [ month, by_month.fetch(month, 0) ]
       end
 
-      totals = confirmed.group(Arel.sql("date_trunc('year', recurring_occurrences.due_on)")).sum(:allocated_amount)
-      counts = confirmed.group(Arel.sql("date_trunc('year', recurring_occurrences.due_on)")).count
-      @yearly_metrics = totals.map do |year, total|
-        count = counts.fetch(year, 1)
-        { year: year.to_date.year, total: Money.new(total, @series.currency), average: Money.new(total / count, @series.currency) }
+      all_daily_amounts = confirmed.group(:due_on).sum(:allocated_amount)
+      all_daily_counts = confirmed.group(:due_on).count
+      yearly_totals = Hash.new(0)
+      yearly_counts = Hash.new(0)
+      all_daily_amounts.each do |date, amount|
+        year = calendar.beginning_of_year(date)
+        yearly_totals[year] += amount
+        yearly_counts[year] += all_daily_counts.fetch(date, 0)
+      end
+
+      @yearly_metrics = yearly_totals.map do |year, total|
+        count = yearly_counts.fetch(year, 1)
+        { year: calendar.year_label(year).to_i, total: Money.new(total, @series.currency), average: Money.new(total / count, @series.currency) }
       end.sort_by { |row| -row[:year] }.first(4)
 
       last_allocation = confirmed.where.not(entry_id: nil).includes(entry: :account).order(paid_on: :desc, created_at: :desc).first

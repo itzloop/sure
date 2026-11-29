@@ -158,7 +158,7 @@ class ReportsController < ApplicationController
 
   def picker
     @period_type = requested_period_type
-    @start_date = parse_date_param(:start_date) || Date.current.beginning_of_month
+    @start_date = parse_date_param(:start_date) || calendar.beginning_of_month(Date.current)
     @category_selection = category_selection
     @trend_granularity = trend_granularity
     render partial: "reports/period_picker", locals: {
@@ -473,24 +473,36 @@ class ReportsController < ApplicationController
       nil
     end
 
+    def calendar
+      Current.family.calendar
+    end
+
+    def month_year_label(date)
+      calendar.jalali? ? calendar.month_label(date) : I18n.l(date, format: :month_year)
+    end
+
+    def short_month_year_label(date)
+      calendar.jalali? ? "#{calendar.short_month_label(date)} #{calendar.year_label(date)}" : I18n.l(date, format: :short_month_year)
+    end
+
     def default_start_date
       case @period_type
       when :monthly
-        Date.current.beginning_of_month.to_date
+        calendar.beginning_of_month(Date.current)
       when :quarterly
         Date.current.beginning_of_quarter.to_date
       when :ytd
-        Date.current.beginning_of_year.to_date
+        calendar.beginning_of_year(Date.current)
       when :last_6_months
-        (Date.current.end_of_month + 1.day - 6.months).beginning_of_month.to_date
+        calendar.beginning_of_month(calendar.advance_months(Date.current, -5))
       when :last_12_months
-        (Date.current.end_of_month + 1.day - 12.months).beginning_of_month.to_date
+        calendar.beginning_of_month(calendar.advance_months(Date.current, -11))
       when :all_time
-        earliest_report_activity_date || Date.current.beginning_of_month.to_date
+        earliest_report_activity_date || calendar.beginning_of_month(Date.current)
       when :custom
         1.month.ago.to_date
       else
-        Date.current.beginning_of_month.to_date
+        calendar.beginning_of_month(Date.current)
       end
     end
 
@@ -507,13 +519,13 @@ class ReportsController < ApplicationController
     def default_end_date
       case @period_type
       when :monthly, :last_6_months, :last_12_months
-        Date.current.end_of_month.to_date
+        calendar.end_of_month(Date.current)
       when :quarterly
         Date.current.end_of_quarter.to_date
       when :ytd, :all_time, :custom
         Date.current
       else
-        Date.current.end_of_month.to_date
+        calendar.end_of_month(Date.current)
       end
     end
 
@@ -567,9 +579,9 @@ class ReportsController < ApplicationController
 
     def calculate_budget_performance
       # Only calculate if we're looking at current month
-      return nil unless @period_type == :monthly && @start_date.beginning_of_month.to_date == Date.current.beginning_of_month.to_date
+      return nil unless @period_type == :monthly && calendar.beginning_of_month(@start_date) == calendar.beginning_of_month(Date.current)
 
-      budget = Budget.find_or_bootstrap(Current.family, start_date: @start_date.beginning_of_month.to_date, user: Current.user)
+      budget = Budget.find_or_bootstrap(Current.family, start_date: calendar.beginning_of_month(@start_date), user: Current.user)
       return 0 if budget.nil? || budget.allocated_spending.zero?
 
       (budget.actual_spending / budget.allocated_spending * 100).round(1)
@@ -592,8 +604,9 @@ class ReportsController < ApplicationController
       # single month-grouped totals query instead of two queries per month.
       trends = []
 
-      current_month = @start_date.beginning_of_month
-      end_of_period = @end_date.end_of_month
+      current_month = calendar.beginning_of_month(@start_date)
+      end_of_period = calendar.end_of_month(@end_date)
+      this_month = calendar.beginning_of_month(Date.current)
 
       monthly_totals = if filter_tags.empty?
         income_statement.monthly_income_expense_totals(
@@ -603,7 +616,7 @@ class ReportsController < ApplicationController
 
       while current_month <= end_of_period
         if filter_tags.any?
-          month_end = [ current_month.end_of_month, @end_date ].min
+          month_end = [ calendar.end_of_month(current_month), @end_date ].min
           period = Period.custom(start_date: current_month, end_date: month_end)
           totals = income_statement.totals_for(period, tag_ids: filter_tags.map(&:id))
           income = totals.income_money.amount
@@ -615,15 +628,15 @@ class ReportsController < ApplicationController
         end
 
         trends << {
-          month: current_month.strftime("%b %Y"),
+          month: calendar.jalali? ? "#{calendar.short_month_label(current_month)} #{calendar.year_label(current_month)}" : current_month.strftime("%b %Y"),
           calendar_month: current_month,
-          is_current_month: (current_month.month == Date.current.month && current_month.year == Date.current.year),
+          is_current_month: current_month == this_month,
           income: income,
           expenses: expenses,
           net: income - expenses
         }
 
-        current_month = current_month.next_month
+        current_month = calendar.next_month(current_month)
       end
 
       trends
@@ -1179,12 +1192,12 @@ class ReportsController < ApplicationController
     def build_monthly_breakdown_for_export
       # Generate list of months in the period
       months = []
-      current_month = @start_date.beginning_of_month
-      end_of_period = @end_date.end_of_month
+      current_month = calendar.beginning_of_month(@start_date)
+      end_of_period = calendar.end_of_month(@end_date)
 
       while current_month <= end_of_period
         months << current_month
-        current_month = current_month.next_month
+        current_month = calendar.next_month(current_month)
       end
 
       # Get all transactions in the period
@@ -1213,7 +1226,7 @@ class ReportsController < ApplicationController
         is_expense = entry.amount > 0
         type = is_expense ? "expense" : "income"
         category_name = transaction.category&.name || "Uncategorized"
-        month_key = entry.date.beginning_of_month
+        month_key = calendar.beginning_of_month(entry.date)
 
         # Convert to family currency, leaving out what has no rate
         converted_amount = convert.call(entry)
@@ -1256,7 +1269,7 @@ class ReportsController < ApplicationController
       # formatted money such as "-$42.00", which the escape would turn to text.
       CSV.generate(force_quotes: true) do |csv|
         # Build header row: Category + Month columns + Total
-        month_headers = @export_data[:months].map { |m| m.strftime("%b %Y") }
+        month_headers = @export_data[:months].map { |m| calendar.jalali? ? "#{calendar.short_month_label(m)} #{calendar.year_label(m)}" : m.strftime("%b %Y") }
         header_row = [ "Category" ] + month_headers + [ "Total" ]
         csv << header_row
 
@@ -1332,7 +1345,7 @@ class ReportsController < ApplicationController
 
       workbook.add_worksheet(name: "Breakdown") do |sheet|
         # Build header row: Category + Month columns + Total
-        month_headers = @export_data[:months].map { |m| m.strftime("%b %Y") }
+        month_headers = @export_data[:months].map { |m| calendar.jalali? ? "#{calendar.short_month_label(m)} #{calendar.year_label(m)}" : m.strftime("%b %Y") }
         header_row = [ "Category" ] + month_headers + [ "Total" ]
         sheet.add_row header_row, style: bold_style
 
@@ -1411,7 +1424,7 @@ class ReportsController < ApplicationController
 
         if @export_data[:income].any? || @export_data[:expenses].any?
           # Build header row
-          month_headers = @export_data[:months].map { |m| m.strftime("%b %Y") }
+          month_headers = @export_data[:months].map { |m| calendar.jalali? ? "#{calendar.short_month_label(m)} #{calendar.year_label(m)}" : m.strftime("%b %Y") }
           header_row = [ "Category" ] + month_headers + [ "Total" ]
 
           # Income section
@@ -1587,11 +1600,11 @@ class ReportsController < ApplicationController
       # Called at the end of setup_report_data, so @start_date and @end_date are guaranteed to be set.
       case @period_type
       when :monthly
-        prev_start = @start_date.beginning_of_month - 1.month
-        prev_end   = prev_start.end_of_month
-        next_start = @start_date.beginning_of_month + 1.month
-        next_end   = next_start.end_of_month
-        at_latest  = @start_date.beginning_of_month >= Date.current.beginning_of_month
+        prev_start = calendar.prev_month(@start_date)
+        prev_end   = calendar.end_of_month(prev_start)
+        next_start = calendar.next_month(@start_date)
+        next_end   = calendar.end_of_month(next_start)
+        at_latest  = calendar.beginning_of_month(@start_date) >= calendar.beginning_of_month(Date.current)
       when :quarterly
         prev_start = (@start_date.beginning_of_quarter - 1.day).beginning_of_quarter
         prev_end   = prev_start.end_of_quarter
@@ -1599,37 +1612,42 @@ class ReportsController < ApplicationController
         next_end   = next_start.end_of_quarter
         at_latest  = @start_date.beginning_of_quarter >= Date.current.beginning_of_quarter
       when :ytd
-        prev_year  = @start_date.year - 1
-        prev_start = Date.new(prev_year, 1, 1)
-        prev_end   = Date.new(prev_year, 12, 31)
-        next_year  = @start_date.year + 1
-        next_start = Date.new(next_year, 1, 1)
-        next_end   = next_year == Date.current.year ? Date.current : Date.new(next_year, 12, 31)
-        at_latest  = @start_date.year >= Date.current.year
+        prev_year_start = calendar.prev_year(calendar.beginning_of_year(@start_date))
+        this_year_start = calendar.beginning_of_year(Date.current)
+        next_year_start = calendar.next_year(calendar.beginning_of_year(@start_date))
+        prev_start = prev_year_start
+        prev_end   = calendar.end_of_year(prev_year_start)
+        next_start = next_year_start
+        next_end   = next_year_start == this_year_start ? Date.current : calendar.end_of_year(next_year_start)
+        at_latest  = calendar.beginning_of_year(@start_date) >= this_year_start
       when :last_6_months
-        prev_start = @start_date.beginning_of_month - 6.months
-        prev_end   = prev_start + 6.months - 1.day
-        candidate_start = @start_date.beginning_of_month + 6.months
-        if candidate_start + 6.months >= Date.current.beginning_of_month
-          next_end   = Date.current.end_of_month
-          next_start = (next_end + 1.day - 6.months).beginning_of_month
+        window_end = ->(window_start) { calendar.end_of_month(calendar.advance_months(window_start, 5)) }
+        this_month = calendar.beginning_of_month(Date.current)
+        prev_start = calendar.advance_months(@start_date, -6)
+        prev_end   = window_end.call(prev_start)
+        candidate_start = calendar.advance_months(@start_date, 6)
+        if calendar.advance_months(candidate_start, 6) >= this_month
+          next_end   = calendar.end_of_month(Date.current)
+          next_start = calendar.advance_months(this_month, -5)
         else
           next_start = candidate_start
-          next_end   = next_start + 6.months - 1.day
+          next_end   = window_end.call(next_start)
         end
-        at_latest  = @end_date >= Date.current.end_of_month
+        at_latest  = @end_date >= calendar.end_of_month(Date.current)
       when :last_12_months
-        prev_start = @start_date.beginning_of_month - 12.months
-        prev_end   = prev_start + 12.months - 1.day
-        candidate_start = @start_date.beginning_of_month + 12.months
-        if candidate_start + 12.months >= Date.current.beginning_of_month
-          next_end   = Date.current.end_of_month
-          next_start = (next_end + 1.day - 12.months).beginning_of_month
+        window_end = ->(window_start) { calendar.end_of_month(calendar.advance_months(window_start, 11)) }
+        this_month = calendar.beginning_of_month(Date.current)
+        prev_start = calendar.advance_months(@start_date, -12)
+        prev_end   = window_end.call(prev_start)
+        candidate_start = calendar.advance_months(@start_date, 12)
+        if calendar.advance_months(candidate_start, 12) >= this_month
+          next_end   = calendar.end_of_month(Date.current)
+          next_start = calendar.advance_months(this_month, -11)
         else
           next_start = candidate_start
-          next_end   = next_start + 12.months - 1.day
+          next_end   = window_end.call(next_start)
         end
-        at_latest  = @end_date >= Date.current.end_of_month
+        at_latest  = @end_date >= calendar.end_of_month(Date.current)
       else
         return nil
       end
@@ -1640,23 +1658,23 @@ class ReportsController < ApplicationController
     def period_label
       case @period_type
       when :monthly
-        I18n.l(@start_date, format: :month_year)
+        month_year_label(@start_date)
       when :quarterly
         t("reports.index.period_label.quarterly", quarter: @start_date.quarter, year: @start_date.year)
       when :ytd
-        if @start_date.year == Date.current.year
-          t("reports.index.period_label.ytd", year: @start_date.year)
+        if calendar.year_label(@start_date) == calendar.year_label(Date.current)
+          t("reports.index.period_label.ytd", year: calendar.year_label(@start_date))
         else
-          t("reports.index.period_label.past_year", year: @start_date.year)
+          t("reports.index.period_label.past_year", year: calendar.year_label(@start_date))
         end
       when :last_6_months
         t("reports.index.period_label.last_6_months",
-          start: I18n.l(@start_date, format: :short_month_year),
-          end: I18n.l(@end_date, format: :short_month_year))
+          start: short_month_year_label(@start_date),
+          end: short_month_year_label(@end_date))
       when :last_12_months
         t("reports.index.period_label.last_12_months",
-          start: I18n.l(@start_date, format: :short_month_year),
-          end: I18n.l(@end_date, format: :short_month_year))
+          start: short_month_year_label(@start_date),
+          end: short_month_year_label(@end_date))
       end
     end
 end

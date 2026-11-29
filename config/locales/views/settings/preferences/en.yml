@@ -26,6 +26,11 @@ en:
         rule_suggestions_hint: "Offer to create a rule after you change a transaction's category"
         budget_title: Budget
         budget_subtitle: Configure how your budgets behave
+        calendar_system: Calendar
+        calendar_system_hint: Which calendar months, weeks and years are based on
+        calendar_system_gregorian: Gregorian
+        calendar_system_jalali: Jalali (Shamsi)
+        calendar_system_jalali_notice: Budgets, reports and recurring transactions now use Jalali months and weeks starting Saturday. A custom budget start day is not available under the Jalali calendar.
         month_start_day: Budget month starts on
         month_start_day_hint: Set when your budget month starts (e.g., payday)
         month_start_day_warning: Your budgets and MTD calculations will use this custom start day instead of the 1st of each month.

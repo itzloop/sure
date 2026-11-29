@@ -130,6 +130,41 @@ class PeriodTest < ActiveSupport::TestCase
     assert_equal "last_month", period.key
   end
 
+  test "current_month_for uses the family's Jalali month when calendar_system is jalali" do
+    family = mock("family")
+    family.stubs(:uses_custom_month_start?).returns(false)
+    family.stubs(:calendar).returns(Calendar.new(system: "jalali"))
+
+    travel_to Date.new(2024, 12, 10) do # 1403-09-20
+      period = Period.current_month_for(family)
+      assert_equal "current_month", period.key
+      assert_equal Date.new(2024, 11, 21), period.start_date # 1403-09-01
+      assert_equal Date.current, period.end_date
+    end
+  end
+
+  test "last_month_for uses the family's previous Jalali month when calendar_system is jalali" do
+    family = mock("family")
+    family.stubs(:uses_custom_month_start?).returns(false)
+    family.stubs(:calendar).returns(Calendar.new(system: "jalali"))
+
+    travel_to Date.new(2024, 12, 10) do # 1403-09-20
+      period = Period.last_month_for(family)
+      assert_equal "last_month", period.key
+      assert_equal Date.new(2024, 10, 22), period.start_date # 1403-08-01
+      assert_equal Date.new(2024, 11, 20), period.end_date # 1403-08-30
+    end
+  end
+
+  test "from_key('current_month') routes through Current.family's calendar" do
+    Current.stubs(:family).returns(families(:empty).tap { |f| f.calendar_system = "jalali" })
+
+    travel_to Date.new(2024, 12, 10) do
+      period = Period.from_key("current_month")
+      assert_equal Date.new(2024, 11, 21), period.start_date
+    end
+  end
+
   test "all_time period uses fallback when no family or entries exist" do
     Current.expects(:family).returns(nil)
 

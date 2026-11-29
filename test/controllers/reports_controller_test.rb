@@ -1456,6 +1456,20 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/\$67\.00/, row.text)
   end
 
+  test "monthly report defaults and navigates by Jalali month for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+    calendar = @family.calendar
+    this_month = calendar.beginning_of_month(Date.current)
+
+    get reports_path(period_type: :monthly)
+    assert_response :ok
+    assert_match calendar.month_label(this_month), response.body
+
+    prev_start = calendar.prev_month(this_month)
+    prev_end = calendar.end_of_month(prev_start)
+    assert_select "a[href=?]", reports_path(period_type: :monthly, start_date: prev_start, end_date: prev_end)
+  end
+
   test "monthly period navigation shows previous month link" do
     get reports_path(period_type: :monthly)
     assert_response :ok

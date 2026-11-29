@@ -290,6 +290,22 @@ class IncomeStatementTest < ActiveSupport::TestCase
     end
   end
 
+  test "monthly totals bucket by Jalali month for a jalali family" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    Entry.joins(:account).where(accounts: { family_id: @family.id }).destroy_all
+    @family.update!(calendar_system: "jalali")
+
+    create_transaction(account: @checking_account, amount: 10, category: @groceries_category, date: Date.new(2024, 11, 10)) # Aban
+    create_transaction(account: @checking_account, amount: 20, category: @groceries_category, date: Date.new(2024, 11, 25)) # Azar
+    create_transaction(account: @checking_account, amount: 30, category: @groceries_category, date: Date.new(2024, 12, 1)) # Azar
+
+    period = Period.custom(start_date: Date.new(2024, 10, 22), end_date: Date.new(2024, 12, 20)) # Aban 1 .. Azar 30
+    monthly = IncomeStatement.new(@family).monthly_income_expense_totals(period: period)
+
+    assert_equal 10, monthly.fetch(Date.new(2024, 10, 22))[:expense] # Aban
+    assert_equal 50, monthly.fetch(Date.new(2024, 11, 21))[:expense] # Azar
+  end
+
   test "monthly totals refresh when the family currency changes" do
     Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
     ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: Date.current, rate: 0.9)
@@ -655,6 +671,50 @@ class IncomeStatementTest < ActiveSupport::TestCase
     Entry.joins(:account).where(accounts: { family_id: @family.id }).destroy_all
     this_month = Date.current.beginning_of_month
     12.times { |i| create_transaction(account: @checking_account, date: this_month - (i + 1).months, amount: 100, category: @groceries_category) }
+    create_transaction(account: @checking_account, date: this_month, amount: 220, category: @groceries_category)
+
+    # Months -11 .. -1 and the current month: (11 * 100 + 220) / 12.
+    assert_equal 110.0, IncomeStatement.new(@family).avg_expense(interval: "month", category: @groceries_category)
+  end
+
+  test "median/avg expense bucket by Jalali months for a jalali family" do
+    Entry.joins(:account).where(accounts: { family_id: @family.id }).destroy_all
+    @family.update!(calendar_system: "jalali")
+
+    create_transaction(account: @checking_account, amount: 100, category: @groceries_category, date: Calendar::JalaliDate.from_jalali(1403, 9, 5))
+    create_transaction(account: @checking_account, amount: 200, category: @groceries_category, date: Calendar::JalaliDate.from_jalali(1403, 9, 25))
+    create_transaction(account: @checking_account, amount: 300, category: @groceries_category, date: Calendar::JalaliDate.from_jalali(1403, 10, 5))
+
+    income_statement = IncomeStatement.new(@family)
+    # Azar (1403-09) totals 300, Dey (1403-10) totals 300.
+    assert_equal 300.0, income_statement.median_expense(interval: "month")
+    assert_equal 300.0, income_statement.avg_expense(interval: "month")
+  end
+
+  test "category average counts Jalali months without spending as zero for a jalali family" do
+    Entry.joins(:account).where(accounts: { family_id: @family.id }).destroy_all
+    @family.update!(calendar_system: "jalali")
+    calendar = @family.calendar
+    this_month = calendar.beginning_of_month(Date.current)
+    first_month = calendar.advance_months(this_month, -4)
+    other_food_category = @family.categories.create! name: "Restaurants", parent: @food_category
+
+    create_transaction(account: @checking_account, date: first_month, amount: 300, category: @groceries_category)
+    4.times { |i| create_transaction(account: @checking_account, date: calendar.advance_months(first_month, i), amount: 50, category: other_food_category) }
+
+    income_statement = IncomeStatement.new(@family)
+    assert_equal 75.0, income_statement.avg_expense(interval: "month", category: @groceries_category)
+    assert_equal 300.0, income_statement.median_expense(interval: "month", category: @groceries_category)
+    assert_equal 50.0, income_statement.avg_expense(interval: "month", category: other_food_category)
+  end
+
+  test "category average covers at most the last 12 Jalali months for a jalali family" do
+    Entry.joins(:account).where(accounts: { family_id: @family.id }).destroy_all
+    @family.update!(calendar_system: "jalali")
+    calendar = @family.calendar
+    this_month = calendar.beginning_of_month(Date.current)
+
+    12.times { |i| create_transaction(account: @checking_account, date: calendar.advance_months(this_month, -(i + 1)), amount: 100, category: @groceries_category) }
     create_transaction(account: @checking_account, date: this_month, amount: 220, category: @groceries_category)
 
     # Months -11 .. -1 and the current month: (11 * 100 + 220) / 12.

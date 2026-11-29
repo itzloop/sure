@@ -310,6 +310,14 @@ class PagesController < ApplicationController
       @dashboard_income_statement ||= Current.family.income_statement
     end
 
+    def calendar
+      Current.family.calendar
+    end
+
+    def month_year_label(date)
+      calendar.jalali? ? calendar.month_label(date) : I18n.l(date, format: :month_year).capitalize
+    end
+
     def dashboard_net_totals
       @dashboard_net_totals ||= dashboard_income_statement.net_category_totals(period: @period)
     end
@@ -605,7 +613,7 @@ class PagesController < ApplicationController
     # progress) and account filter, independent of the dashboard period.
     # nil account_ids means every eligible account.
     def build_cashflow_donut_data(month, account_ids, eligible_accounts)
-      period = Period.custom(start_date: month, end_date: [ month.end_of_month, Date.current ].min)
+      period = Period.custom(start_date: month, end_date: [ calendar.end_of_month(month), Date.current ].min)
       statement = account_ids ? Current.family.income_statement(accounts: eligible_accounts.where(id: account_ids)) : dashboard_income_statement
       net_totals = statement.net_category_totals(period: period)
 
@@ -644,8 +652,8 @@ class PagesController < ApplicationController
     # month would end before it starts once capped at Date.current, which
     # Period.custom rejects.
     def dashboard_month_param(key)
-      current_month = Date.current.beginning_of_month
-      month = Date.strptime(params[key], "%Y-%m-%d").beginning_of_month
+      current_month = calendar.beginning_of_month(Date.current)
+      month = calendar.beginning_of_month(Date.strptime(params[key], "%Y-%m-%d"))
       month > current_month ? current_month : month
     rescue ArgumentError, TypeError
       current_month
@@ -696,8 +704,8 @@ class PagesController < ApplicationController
     end
 
     def money_flow_month_param
-      current_month = Date.current.beginning_of_month
-      month = Date.strptime(params[:money_flow_month], "%Y-%m-%d").beginning_of_month
+      current_month = calendar.beginning_of_month(Date.current)
+      month = calendar.beginning_of_month(Date.strptime(params[:money_flow_month], "%Y-%m-%d"))
       # Clamp future months: build_money_flow_data caps each bar's end_date at
       # Date.current, which would otherwise be earlier than a future month's
       # start_date and blow up Period.custom's date-range validation.
@@ -715,8 +723,8 @@ class PagesController < ApplicationController
     end
 
     def spending_trend_month_param
-      current_month = Date.current.beginning_of_month
-      month = Date.strptime(params[:spending_month], "%Y-%m-%d").beginning_of_month
+      current_month = calendar.beginning_of_month(Date.current)
+      month = calendar.beginning_of_month(Date.strptime(params[:spending_month], "%Y-%m-%d"))
       # Same clamp as money_flow: a future month's period would end before it
       # starts once capped at Date.current, which Period.custom rejects.
       month > current_month ? current_month : month
@@ -748,12 +756,12 @@ class PagesController < ApplicationController
     # first of those is the month the header compares against. Memoized: the
     # filter and the widget both need them.
     def spending_trend_periods(selected_month)
-      month_start = selected_month.beginning_of_month
+      month_start = calendar.beginning_of_month(selected_month)
       (@spending_trend_periods ||= {})[month_start] ||= begin
-        current_period = Period.custom(start_date: month_start, end_date: [ month_start.end_of_month, Date.current ].min)
+        current_period = Period.custom(start_date: month_start, end_date: [ calendar.end_of_month(month_start), Date.current ].min)
         comparison_periods = (1..spending_trend_compare_months_param).map do |i|
-          comparison_month_start = (month_start - i.months).beginning_of_month
-          Period.custom(start_date: comparison_month_start, end_date: comparison_month_start.end_of_month)
+          comparison_month_start = calendar.advance_months(month_start, -i)
+          Period.custom(start_date: comparison_month_start, end_date: calendar.end_of_month(comparison_month_start))
         end
         [ current_period, *comparison_periods ]
       end
@@ -779,8 +787,8 @@ class PagesController < ApplicationController
     # every month to the same categories, so the comparison stays
     # like-for-like.
     def build_spending_trend_data(income_statement, selected_month, category_filter)
-      month_start = selected_month.beginning_of_month
-      month_end = month_start.end_of_month
+      month_start = calendar.beginning_of_month(selected_month)
+      month_end = calendar.end_of_month(month_start)
       current_period, *comparison_periods = spending_trend_periods(month_start)
       previous_period = comparison_periods.first
       previous_month_start = previous_period.start_date
@@ -796,20 +804,20 @@ class PagesController < ApplicationController
       # still ends at the full-month total without the axis rolling into
       # that month's dates (e.g. a September view ends at "Sep 30", not
       # "Aug 31").
-      axis_days = month_end.day
+      axis_days = calendar.day_of_month(month_end)
 
       current_series = cumulative_series.call(current_period)
       comparison_series = comparison_periods.map { |period| cumulative_series.call(period) }
       previous_header_series = comparison_series.first
       comparisons = comparison_periods.zip(comparison_series).map do |period, series|
         {
-          label: I18n.l(period.start_date, format: :month_year).capitalize,
+          label: month_year_label(period.start_date),
           series: fold_extra_days(series, axis_days)
         }
       end
 
       current_total = current_series.last&.fetch(:value) || 0
-      comparison_days = if month_start == Date.current.beginning_of_month
+      comparison_days = if month_start == calendar.beginning_of_month(Date.current)
         [ current_series.size, previous_header_series.size ].min
       else
         previous_header_series.size
@@ -832,7 +840,7 @@ class PagesController < ApplicationController
         current_total: Money.new(current_total, currency),
         previous_total: Money.new(previous_total, currency),
         delta: Money.new(current_total - previous_total, currency),
-        previous_label: I18n.l(previous_month_start, format: :month_year).capitalize,
+        previous_label: month_year_label(previous_month_start),
         previous_comparison_day: previous_comparison_day,
         date_range_short: spending_trend_compact_date_range(current_period),
         category_options: category_filter.options,
@@ -900,7 +908,7 @@ class PagesController < ApplicationController
     end
 
     def build_money_flow_data(income_statement, selected_month, account_ids)
-      months = (MONEY_FLOW_CHART_MONTHS - 1).downto(0).map { |i| selected_month - i.months }
+      months = (MONEY_FLOW_CHART_MONTHS - 1).downto(0).map { |i| calendar.advance_months(selected_month, -i) }
 
       selected_period = nil
       selected_totals = nil
@@ -908,7 +916,8 @@ class PagesController < ApplicationController
       bars = months.map do |month_start|
         # Cap at today so an in-progress month (most commonly the current one)
         # doesn't report totals for its not-yet-arrived days.
-        end_date = [ month_start.end_of_month, Date.current ].min
+        month_end = calendar.end_of_month(month_start)
+        end_date = [ month_end, Date.current ].min
         period = Period.custom(start_date: month_start, end_date: end_date)
         totals = income_statement.totals_for(period, account_ids: account_ids)
 
@@ -919,17 +928,17 @@ class PagesController < ApplicationController
 
         {
           date: month_start,
-          label: I18n.l(month_start, format: :short_month_year),
+          label: month_year_label(month_start),
           # Fallback for the axis when the full label does not fit its band.
           # `short_month_year` is only short in some locales — "Mar 2026" in
           # English, but "Mar de 2026" in ca/es/pt, which is wide enough to
           # collide with its neighbours on a phone. The bar chart measures the
           # rendered labels and drops to this when they overlap.
-          short_label: I18n.l(month_start, format: "%b"),
+          short_label: calendar.short_month_label(month_start),
           income: totals.income_money.amount.to_f.round(2),
           expense: totals.expense_money.amount.to_f.round(2),
           highlighted: month_start == selected_month,
-          partial: end_date < month_start.end_of_month
+          partial: end_date < month_end
         }
       end
 

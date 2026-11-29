@@ -111,6 +111,25 @@ class IncomeStatement::SpendingComparisonTest < ActiveSupport::TestCase
     assert_in_delta 0, travel.ratio, 0.0001
   end
 
+  test "a bill paid on the 1st reads as normal early in the month for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+    calendar = @family.calendar
+    period_start = Calendar::JalaliDate.from_jalali(1403, 9, 1) # Azar 1403
+    period = Period.custom(start_date: period_start, end_date: calendar.end_of_month(period_start))
+
+    12.times { |i| create_transaction(account: @account, date: calendar.advance_months(period_start, i - 12), amount: 1000, category: @travel) }
+    create_transaction(account: @account, date: period_start, amount: 1000, category: @travel)
+
+    result = IncomeStatement::SpendingComparison.new(
+      IncomeStatement.new(@family), period: period,
+      history_start: calendar.advance_months(period_start, -13), as_of: period_start + 4.days
+    )
+    travel = result.rows.find { |r| r.category == @travel }
+
+    assert_in_delta 1000, travel.normal, 0.01
+    assert_in_delta 0, travel.ratio, 0.0001
+  end
+
   test "history starts after early transfers and pending transactions" do
     create_transaction(account: @account, date: Date.new(2024, 1, 10), amount: 40, kind: "funds_movement")
     create_transaction(account: @account, date: Date.new(2024, 2, 10), amount: 40, category: @food).entryable.update!(extra: { "simplefin" => { "pending" => true } })

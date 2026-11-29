@@ -71,6 +71,32 @@ class Reports::CategoryTrendTest < ActiveSupport::TestCase
     assert_equal %w[2025 2026], series[:values].map { |point| point[:label] }
   end
 
+  test "month granularity buckets by Jalali months for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+    period = Period.custom(start_date: Date.new(2024, 11, 1), end_date: Date.new(2024, 12, 31))
+    create_transaction(account: @account, date: Date.new(2024, 11, 10), amount: 10, category: @groceries) # Aban
+    create_transaction(account: @account, date: Date.new(2024, 12, 1), amount: 20, category: @groceries) # Azar
+    create_transaction(account: @account, date: Date.new(2024, 12, 25), amount: 30, category: @groceries) # Dey
+
+    series = trend(@groceries, period: period).series.sole
+
+    assert_equal [ 10.0, 20.0, 30.0 ], series[:values].map { |point| point[:value] }
+    assert_equal %w[Aban Azar Dey], series[:values].map { |point| point[:short_label] }
+  end
+
+  test "year granularity sums the Jalali year for a jalali family" do
+    @family.update!(calendar_system: "jalali")
+    period = Period.custom(start_date: Date.new(2024, 1, 1), end_date: Date.new(2025, 3, 10))
+    create_transaction(account: @account, date: Date.new(2024, 2, 10), amount: 10, category: @groceries) # 1402
+    create_transaction(account: @account, date: Date.new(2024, 4, 10), amount: 20, category: @groceries) # 1403
+    create_transaction(account: @account, date: Date.new(2025, 2, 10), amount: 30, category: @groceries) # 1403
+
+    series = trend(@groceries, period: period, granularity: "year").series.sole
+
+    assert_equal %w[1402 1403], series[:values].map { |point| point[:label] }
+    assert_equal [ 10.0, 50.0 ], series[:values].map { |point| point[:value] }
+  end
+
   test "an entry in a currency with no rate is left out" do
     krw = @family.accounts.create!(name: "Seoul", currency: "KRW", balance: 0,
                                    accountable: Depository.new)

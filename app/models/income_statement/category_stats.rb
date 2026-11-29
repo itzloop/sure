@@ -3,6 +3,7 @@ class IncomeStatement::CategoryStats
   CACHE_VERSION = 2
 
   include IncomeStatement::ScopedTransactionsQuery
+  include IncomeStatement::JalaliStats
 
   def initialize(family, interval: "month", account_ids: nil)
     @family = family
@@ -12,6 +13,7 @@ class IncomeStatement::CategoryStats
 
   def call
     return [] if @account_ids&.empty?
+    return jalali_stats if jalali_fallback?
 
     ActiveRecord::Base.connection.select_all(sanitized_query_sql).map do |row|
       StatRow.new(
@@ -25,6 +27,67 @@ class IncomeStatement::CategoryStats
 
   private
     StatRow = Data.define(:category_id, :classification, :median, :avg)
+
+    def jalali_fallback?
+      @interval == "month" && @family.calendar.jalali?
+    end
+
+    # Mirrors the SQL CTE's avg: zero-filled over the trailing 12 months
+    # from the category's first measured month (start_p) through the later
+    # of its last measured month or the family's last past month with any
+    # measured spending at all (end_p) -- the CTE's `bounds.last_p` is a
+    # single value shared by every category, not per-category.
+    def jalali_stats
+      calendar = @family.calendar
+      this_month = calendar.beginning_of_month(Date.current)
+      by_key = monthly_totals_by_key { |row| [ row["category_id"], row["classification"] ] }
+
+      last_p = by_key.values.flat_map(&:keys).select { |period| period < this_month }.max ||
+        calendar.prev_month(this_month)
+
+      by_key.filter_map do |(category_id, classification), monthly|
+        next nil if monthly.empty?
+
+        periods = monthly.keys.sort
+        start_p = periods.first
+        end_p = [ periods.last, last_p ].max
+        window_start = [ start_p, calendar.advance_months(end_p, -11) ].max
+
+        window_months = []
+        cursor = window_start
+        while cursor <= end_p
+          window_months << cursor
+          cursor = calendar.next_month(cursor)
+        end
+
+        avg = (window_months.sum { |m| monthly[m] || 0 } / window_months.size).abs
+
+        StatRow.new(category_id: category_id, classification: classification, median: median(monthly.values), avg: avg)
+      end
+    end
+
+    def daily_query_sql
+      <<~SQL
+        SELECT
+          c.id as category_id,
+          ae.date as date,
+          #{classification_sql("t")} as classification,
+          SUM(#{converted_amount_sql("t")}) as total
+        FROM transactions t
+        #{entries_join_sql("t")}
+        #{accounts_join_sql}
+        LEFT JOIN categories c ON c.id = t.category_id
+        WHERE a.family_id = :family_id
+          AND t.kind NOT IN (#{budget_excluded_kinds_sql})
+          AND ae.excluded = false
+          AND a.exclude_from_reports = false
+          #{pending_providers_sql}
+          #{exclude_tax_advantaged_sql}
+          #{scope_to_account_ids_sql}
+          #{excluding_scheduled_sql}
+        GROUP BY c.id, ae.date, #{classification_sql("t")}
+      SQL
+    end
 
     def sanitized_query_sql
       ActiveRecord::Base.sanitize_sql_array([

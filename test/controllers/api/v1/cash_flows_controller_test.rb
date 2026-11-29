@@ -15,6 +15,25 @@ class Api::V1::CashFlowsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "defaults to the current Jalali month and accepts a Jalali month param for a jalali family" do
+    @user.family.update!(calendar_system: "jalali")
+    calendar = @user.family.calendar
+
+    travel_to Date.new(2024, 12, 10) do # 1403-09-20
+      get "/api/v1/cash_flow", headers: api_headers(@auth)
+      assert_response :success
+      assert_equal "2024-11-21", response.parsed_body["month"] # 1403-09-01
+
+      get "/api/v1/cash_flow", params: { month: "2024-12-01" }, headers: api_headers(@auth)
+      assert_response :unprocessable_entity, "Dec 1 is not a Jalali month boundary"
+
+      azar_start = "2024-11-21"
+      get "/api/v1/cash_flow", params: { month: azar_start }, headers: api_headers(@auth)
+      assert_response :success
+      assert_equal azar_start, response.parsed_body["month"]
+    end
+  end
+
   test "supports read and read_write and defaults to family month" do
     @user.family.update!(timezone: "Pacific Time (US & Canada)")
     travel_to Time.utc(2024, 3, 1, 1) do

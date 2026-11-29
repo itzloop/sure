@@ -336,6 +336,36 @@ class RecurringTransaction::ScheduleTest < ActiveSupport::TestCase
                  schedule.occurrences_between(Date.new(2024, 1, 1), Date.new(2026, 12, 31))
   end
 
+  # --- Jalali calendar (day-of-month rules only -- see Schedule#monthly_occurrences) ---
+
+  test "day_of_month -1 means the last day of every Jalali month for a jalali family" do
+    schedule = build_schedule(rules: [ rule(frequency: "monthly", day_of_month: -1) ], calendar: Calendar.new(system: "jalali"))
+    # Aban 30 (1403-08-30), Azar 30 (1403-09-30), Dey 30 (1403-10-30).
+    assert_equal [ Date.new(2024, 11, 20), Date.new(2024, 12, 20), Date.new(2025, 1, 19) ],
+                 schedule.occurrences_between(Date.new(2024, 11, 1), Date.new(2025, 1, 20))
+  end
+
+  test "semimonthly is two Jalali monthly rules for a jalali family" do
+    schedule = build_schedule(rules: [
+      rule(frequency: "monthly", day_of_month: 1),
+      rule(frequency: "monthly", day_of_month: 15)
+    ], calendar: Calendar.new(system: "jalali"))
+    # Azar 1 and 15 (1403-09), then Dey 1 and 15 (1403-10).
+    assert_equal [ Date.new(2024, 11, 21), Date.new(2024, 12, 5), Date.new(2024, 12, 21), Date.new(2025, 1, 4) ],
+                 schedule.occurrences_between(Date.new(2024, 11, 21), Date.new(2025, 1, 5))
+  end
+
+  test "quarterly keeps the anchor's Jalali month phase for a jalali family" do
+    schedule = build_schedule(
+      rules: [ rule(frequency: "monthly", day_of_month: 15, interval: 3) ],
+      anchor_date: Date.new(2024, 11, 21), # 1403-09-01
+      calendar: Calendar.new(system: "jalali")
+    )
+    # Azar 15 (1403-09-15), then 3 months later, Esfand 15 (1403-12-15).
+    assert_equal [ Date.new(2024, 12, 5), Date.new(2025, 3, 5) ],
+                 schedule.occurrences_between(Date.new(2024, 11, 1), Date.new(2025, 3, 10))
+  end
+
   test "weekend adjust before moves saturday and sunday to friday" do
     # Aug 15 2026 is a Saturday, Sep 15 a Tuesday.
     schedule = build_schedule(rules: [ rule(frequency: "monthly", day_of_month: 15) ], weekend_adjust: "before")
@@ -476,10 +506,11 @@ class RecurringTransaction::ScheduleTest < ActiveSupport::TestCase
       )
     end
 
-    def build_schedule(rules:, anchor_date: nil, weekend_adjust: "none", end_mode: "never", end_on: nil, end_after_count: nil)
+    def build_schedule(rules:, anchor_date: nil, weekend_adjust: "none", end_mode: "never", end_on: nil, end_after_count: nil,
+                       calendar: Calendar.new(system: "gregorian"))
       RecurringTransaction::Schedule.new(
         expected_day_of_month: nil,
-        rules:, anchor_date:, weekend_adjust:, end_mode:, end_on:, end_after_count:
+        rules:, anchor_date:, weekend_adjust:, end_mode:, end_on:, end_after_count:, calendar:
       )
     end
 
