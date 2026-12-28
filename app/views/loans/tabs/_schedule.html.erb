@@ -10,9 +10,13 @@
 
 <div class="space-y-4">
   <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-    <%# A re-amortising loan has no single monthly payment, so the card says
-        which one this is rather than implying the figure holds for the term. %>
-    <%= summary_card title: schedule.re_amortising? ? t(".opening_payment") : t(".monthly_payment") do %>
+    <%# A re-amortising loan has no single monthly payment, and nor does one
+        whose first row isn't the amount that recurs (annual_fee_in_arrears
+        opens on the once-a-year fee, not the regular installment) -- either
+        way the card says which figure this is rather than implying it holds
+        for the term. %>
+    <% opening_payment = schedule.re_amortising? || schedule.periodic_payment != schedule.typical_payment %>
+    <%= summary_card title: opening_payment ? t(".opening_payment") : t(".monthly_payment") do %>
       <%= format_money schedule.periodic_payment %>
     <% end %>
 

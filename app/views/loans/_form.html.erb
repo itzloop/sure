@@ -77,6 +77,16 @@
       <p class="text-xs text-secondary"><%= t("loans.form.day_count_convention_hint") %></p>
 
       <div class="flex items-center gap-2">
+        <%# Which schedule the simulator builds. Defaults to the standard
+            repayment every existing loan already uses, so leaving this
+            alone changes nothing about the schedule. %>
+        <%= loan_form.select :amortization_method,
+                           loan_amortization_method_options,
+                           { label: t("loans.form.amortization_method") } %>
+      </div>
+      <p class="text-xs text-secondary"><%= t("loans.form.amortization_method_hint") %></p>
+
+      <div class="flex items-center gap-2">
         <%# The premium many lenders quote beside the instalment. Charged
             alongside it rather than inside it, so it moves the loan's total
             cost without moving its repayment. %>

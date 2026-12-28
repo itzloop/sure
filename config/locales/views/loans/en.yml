@@ -16,6 +16,12 @@ en:
         Australian mortgages. 30/360 charges a flat twelfth, the basis Sure has
         always used.
       day_count_convention_thirty_360: 30/360 (a flat twelfth)
+      amortization_method: Amortization method
+      amortization_method_constant_payment: Constant payment (standard)
+      amortization_method_annual_fee_in_arrears: Annual fee-in-arrears (Qarz al-Hasaneh)
+      amortization_method_hint: Constant payment is the standard level repayment. Annual
+        fee-in-arrears is interest-free with a once-a-year service fee instead -- the
+        structure of an Iranian Qarz al-Hasaneh or marriage loan.
       rate_type: Rate type
       term_months: Term (months)
       term_months_placeholder: '360'

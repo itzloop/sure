@@ -8,6 +8,10 @@ x-rails-env: &rails_env
   # Bind the dev server to all interfaces inside the container so Docker's
   # published port reaches it from the host. Rails reads BINDING natively.
   BINDING: "0.0.0.0"
+  # Self-hosted mode: without it Sure's SimpleFIN SSRF guard rejects
+  # loopback/private addresses, which blocks claiming a setup token from a
+  # provider running on the host (e.g. via host.docker.internal).
+  SELF_HOSTED: "true"
   POSTGRES_USER: postgres
   POSTGRES_PASSWORD: postgres
   BUNDLE_PATH: /bundle

@@ -46,4 +46,13 @@ module LoansHelper
       [ t("loans.form.day_count_convention_#{convention}", raise: true), convention ]
     end
   end
+
+  # Built from the model constant for the same reason as the day-count
+  # options above: a method the engine gains cannot be offered without a
+  # label.
+  def loan_amortization_method_options
+    Loan::AMORTIZATION_METHODS.keys.map do |amortization_method|
+      [ t("loans.form.amortization_method_#{amortization_method}", raise: true), amortization_method ]
+    end
+  end
 end

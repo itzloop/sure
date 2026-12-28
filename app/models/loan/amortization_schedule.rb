@@ -23,22 +23,34 @@ class Loan::AmortizationSchedule
     def for(loan)
       return nil unless loan.amortizable?
 
+      strategy = Loan::AmortizationMethods.for(loan)
+
       new(
         principal: loan.original_balance.amount,
         annual_rate: loan.interest_rate,
         term_months: loan.term_months,
         start_date: loan.origination_date,
         currency: loan.account.currency,
-        rate_resolver: (Loan::RateResolver.for(loan) if loan.variable_rate_type?),
-        day_count_convention: loan.day_count_convention
+        accrual_rate_for: strategy.accrual_rate_for,
+        re_amortisation_events: strategy.re_amortisation_events,
+        payment_strategy: strategy.payment_strategy,
+        payment_amount: strategy.payment_amount,
+        # A strategy can insist on its own day-count convention (the
+        # fee-in-arrears fee only round-trips to the flat figure under
+        # thirty_360 -- see Loan::AmortizationMethods::AnnualFeeInArrears).
+        # Everything else defers to the loan's own setting.
+        day_count_convention: strategy.day_count_convention || loan.day_count_convention
       )
     end
   end
 
-  # `rate_resolver` is how a variable loan's recorded rate changes reach the
-  # simulator. Omitted, the schedule runs at one rate for its whole life, which
-  # is what a fixed loan does.
-  def initialize(principal:, annual_rate:, term_months:, start_date:, currency:, rate_resolver: nil,
+  # `accrual_rate_for`/`re_amortisation_events`/`payment_strategy`/
+  # `payment_amount` come from a Loan::AmortizationMethods strategy (see
+  # `.for` above) and are passed straight through to the Simulator -- this
+  # class stays the same regardless of which method built them.
+  def initialize(principal:, annual_rate:, term_months:, start_date:, currency:,
+                 accrual_rate_for: nil, re_amortisation_events: nil,
+                 payment_strategy: :reamortize, payment_amount: nil,
                  day_count_convention: Loan::Simulator::DEFAULT_DAY_COUNT_CONVENTION)
     @currency = currency
     # Rounded to the currency at the door. A balance carrying more fractional
@@ -51,7 +63,10 @@ class Loan::AmortizationSchedule
     @annual_rate = BigDecimal(annual_rate.to_s)
     @term_months = term_months.to_i
     @start_date = start_date
-    @rate_resolver = rate_resolver
+    @accrual_rate_for = accrual_rate_for || ->(_date) { @annual_rate }
+    @re_amortisation_events = re_amortisation_events
+    @payment_strategy = payment_strategy
+    @payment_amount = payment_amount
     @day_count_convention = day_count_convention
   end
 
@@ -62,7 +77,7 @@ class Loan::AmortizationSchedule
   # on the first payment, is an event that moves nothing in-term, and a
   # constant payment must not be labelled an opening one.
   def re_amortising?
-    return false unless @rate_resolver
+    return false unless @re_amortisation_events
     return false unless schedulable?
 
     simulation.payments.each_cons(2).any? { |previous, current| previous[:sizing_rate] != current[:sizing_rate] }
@@ -94,6 +109,20 @@ class Loan::AmortizationSchedule
     # written at for a payment the borrower will never make. For a fixed loan
     # the two are the same number.
     payments.first&.payment || money(0)
+  end
+
+  # The payment amount that recurs most often across the whole schedule.
+  # For constant_payment this is always #periodic_payment too -- every
+  # non-final row carries the same level payment, so the first row already
+  # is the one that recurs. It differs for a method whose first row is not
+  # representative of what recurs -- annual_fee_in_arrears opens on a
+  # once-a-year fee, not the regular installment the other eleven rows of
+  # every year carry -- which is what #monthly_payment reads instead of
+  # #periodic_payment.
+  def typical_payment
+    return money(0) if payments.empty?
+
+    payments.group_by { |payment| payment.payment.amount }.max_by { |_, rows| rows.size }.first.then { |amount| money(amount) }
   end
 
   # What the loan costs in interest over its whole life. Sits slightly above
@@ -143,8 +172,10 @@ class Loan::AmortizationSchedule
           starting_balance: principal,
           accrual_start_date: start_date,
           payment_schedule: payment_schedule,
-          accrual_rate_for: @rate_resolver ? @rate_resolver.method(:accrual_rate_for) : ->(_date) { annual_rate },
-          re_amortisation_events: @rate_resolver&.method(:re_amortisation_events),
+          accrual_rate_for: @accrual_rate_for,
+          re_amortisation_events: @re_amortisation_events,
+          payment_strategy: @payment_strategy,
+          payment_amount: @payment_amount,
           currency_precision: currency_precision,
           day_count_convention: @day_count_convention
         ).run

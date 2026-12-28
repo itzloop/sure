@@ -23,10 +23,22 @@ class Loan < ApplicationRecord
   FIXED_RATE_TYPE = "fixed".freeze
   VARIABLE_RATE_TYPES = %w[variable adjustable].freeze
 
+  # How the schedule amortizes what was borrowed. "constant_payment" is the
+  # standard annuity every loan has always used; "annual_fee_in_arrears" is
+  # Qarz al-Hasaneh / the Iranian marriage loan -- interest-free, with a
+  # once-a-year service fee instead of monthly interest. See
+  # Loan::AmortizationMethods for the dispatch and Loan::AmortizationMethods::
+  # AnnualFeeInArrears for the fee math.
+  AMORTIZATION_METHODS = {
+    "constant_payment" => { short: "Constant payment", long: "Constant payment (standard)" },
+    "annual_fee_in_arrears" => { short: "Annual fee (Qarz al-Hasaneh)", long: "Annual fee-in-arrears (Qarz al-Hasaneh)" }
+  }.freeze
+
   # An annual percentage, matching the bound the rate-change input declares.
   MAX_INTEREST_RATE = 100
 
   validates :subtype, inclusion: { in: SUBTYPES.keys }, allow_blank: true
+  validates :amortization_method, inclusion: { in: AMORTIZATION_METHODS.keys }
   # The form caps the date picker at today; this is the same bound where a
   # crafted request cannot skip it. A loan drawn down in the future has no
   # history to chart and would schedule a first payment months away while
@@ -56,20 +68,26 @@ class Loan < ApplicationRecord
     high: 8..
   }.freeze
 
-  # The contracted repayment, for a loan that has exactly one.
+  # The repayment that recurs, for a loan that has one.
   #
   # Deliberately still nil for a variable loan even though it now has a
   # schedule: such a loan does not HAVE a single monthly payment, and quoting
   # the one it opened with would be a stale figure presented as a current one.
   # Answering it properly means re-amortising today's balance at today's rate,
   # which needs the projection this engine does not yet carry.
+  #
+  # Reads `typical_payment`, not `periodic_payment`: the first row is the
+  # recurring amount for constant_payment, but annual_fee_in_arrears opens on
+  # the once-a-year fee, and quoting that as "the monthly payment" would be
+  # the same kind of stale-figure-presented-as-current mistake described
+  # above, just from a different cause.
   def monthly_payment
     return nil if term_months.nil? || interest_rate.nil? || rate_type.nil? || rate_type != FIXED_RATE_TYPE
     # Non-positive, not just zero: `amortizable?` rejects both, so anything that
     # slips past here would fall through to a nil schedule instead of a payment.
     return Money.new(0, account.currency) if original_balance.amount <= 0 || term_months <= 0
 
-    amortization_schedule&.periodic_payment
+    amortization_schedule&.typical_payment
   end
 
   # A loan can be amortised once we know what was borrowed, at what rate, and
@@ -415,7 +433,7 @@ class Loan < ApplicationRecord
   # The columns AmortizationSchedule.for reads from the loan itself. Assigning
   # any of them drops the memoised schedule, as reload does, so a read after the
   # change answers with the new terms rather than the ones it was built from.
-  SCHEDULE_INPUTS = %i[interest_rate term_months rate_type start_date variable_rate_schedule day_count_convention].freeze
+  SCHEDULE_INPUTS = %i[interest_rate term_months rate_type start_date variable_rate_schedule day_count_convention amortization_method].freeze
 
   validates :day_count_convention, inclusion: { in: DAY_COUNT_CONVENTIONS }
 

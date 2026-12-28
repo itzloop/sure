@@ -150,7 +150,7 @@ class Loan
         end
 
         factor = AmortizationMath.accrual_factor(
-          annual_percentage: rate_resolver.accrual_rate_for(state.period_start),
+          annual_percentage: accrual_rate_for.call(state.period_start),
           period_start: state.period_start,
           period_end: payment.date,
           day_count_convention: day_count_convention,
@@ -375,8 +375,13 @@ class Loan
         end
       end
 
-      def rate_resolver
-        @rate_resolver ||= Loan::RateResolver.for(loan)
+      # The same dispatch AmortizationSchedule.for used to build `schedule`.
+      # A ledger replay that charged the loan's flat rate regardless of
+      # method would, for annual_fee_in_arrears, charge ordinary monthly
+      # interest on every real payment instead of the once-a-year fee the
+      # contract actually charges.
+      def accrual_rate_for
+        @accrual_rate_for ||= Loan::AmortizationMethods.for(loan).accrual_rate_for
       end
 
       def schedule
@@ -402,8 +407,16 @@ class Loan
         @anchor_date ||= account.opening_anchor_date
       end
 
+      # A strategy that insists on its own convention (annual_fee_in_arrears,
+      # see Loan::AmortizationMethods) overrides it here too, for the same
+      # reason it overrides it in AmortizationSchedule.for: the replay must
+      # charge each period on the same basis the schedule was built on.
       def day_count_convention
-        @day_count_convention ||= (loan.day_count_convention.presence || Loan::DEFAULT_DAY_COUNT_CONVENTION).to_sym
+        @day_count_convention ||= (
+          Loan::AmortizationMethods.for(loan).day_count_convention ||
+          loan.day_count_convention.presence ||
+          Loan::DEFAULT_DAY_COUNT_CONVENTION
+        ).to_sym
       end
 
       def precision

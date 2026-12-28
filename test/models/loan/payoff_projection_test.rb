@@ -19,6 +19,25 @@ class Loan::PayoffProjectionTest < ActiveSupport::TestCase
     assert_equal 0, projection.months_saved
   end
 
+  # The projection used to build its own Simulator run off the loan's flat
+  # nominal rate (RateResolver) regardless of amortization_method, so an
+  # annual_fee_in_arrears loan was projected at ordinary monthly interest
+  # instead of its own once-a-year fee -- the balance declined far slower
+  # than the real schedule, the "projected" line diverged from the
+  # "scheduled" one, and a loan that the schedule pays off cleanly showed as
+  # not paid off by the original maturity (a false balloon warning).
+  test "an annual fee-in-arrears loan exactly on contract projects the schedule it is already on" do
+    loan = build_loan(term_months: 120, interest_rate: 4, amortization_method: "annual_fee_in_arrears",
+                      balance: 6_000_000_000)
+
+    projection = loan.payoff_projection(as_of: loan.origination_date)
+
+    assert projection.converged?
+    assert_equal loan.amortization_schedule.payoff_date, projection.payoff_date
+    assert_equal loan.amortization_schedule.total_interest.amount, projection.total_interest.amount
+    assert_equal 0, projection.months_saved
+  end
+
   # Extra payments already made need no input of their own: they are why the
   # recorded balance sits below the scheduled one, and the projection starts
   # from that balance (#100, decision 10).
@@ -442,17 +461,19 @@ class Loan::PayoffProjectionTest < ActiveSupport::TestCase
     # the amount borrowed. `Loan#original_balance` reads it; without it the
     # principal follows whatever the current balance is later set to, and a
     # schedule read after a balance update would amortise a different loan.
-    def build_loan(term_months:, rate_type: "fixed", interest_rate: 6, day_count_convention: "thirty_360")
+    def build_loan(term_months:, rate_type: "fixed", interest_rate: 6, day_count_convention: "thirty_360",
+                   amortization_method: "constant_payment", balance: 500_000)
       account = Account.create!(
         family: @family, name: "Loan #{SecureRandom.hex(4)}",
-        balance: 500_000, currency: "USD",
+        balance: balance, currency: "USD",
         accountable: Loan.new(subtype: "mortgage", interest_rate: interest_rate,
                               term_months: term_months, rate_type: rate_type,
                               start_date: Date.new(2026, 1, 1),
-                              day_count_convention: day_count_convention)
+                              day_count_convention: day_count_convention,
+                              amortization_method: amortization_method)
       )
       account.entries.create!(
-        date: Date.new(2026, 1, 1), name: "Opening balance", amount: 500_000, currency: "USD",
+        date: Date.new(2026, 1, 1), name: "Opening balance", amount: balance, currency: "USD",
         entryable: Valuation.new(kind: "opening_anchor")
       )
       account.loan

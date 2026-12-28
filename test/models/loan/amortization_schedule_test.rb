@@ -13,6 +13,15 @@ class Loan::AmortizationScheduleTest < ActiveSupport::TestCase
     assert_equal BigDecimal("2245.22"), build_schedule.periodic_payment.amount
   end
 
+  # typical_payment exists for a method whose first row isn't the amount
+  # that recurs (annual_fee_in_arrears); for the standard schedule every
+  # non-final row already carries the same level payment, so it must stay
+  # identical to periodic_payment here.
+  test "typical_payment matches periodic_payment for a standard schedule" do
+    schedule = build_schedule
+    assert_equal schedule.periodic_payment.amount, schedule.typical_payment.amount
+  end
+
   test "first payment is mostly interest and last payment is mostly principal" do
     schedule = build_schedule
     first = schedule.payments.first

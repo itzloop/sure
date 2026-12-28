@@ -411,6 +411,24 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
                  "the controller filtered out the convention the user chose"
   end
 
+  # Same end-to-end concern as the day-count convention above: a select is
+  # worth nothing if `permitted_accountable_attributes` drops the value.
+  test "the amortization method chosen on the form is saved" do
+    assert_equal "constant_payment", @account.loan.amortization_method
+
+    patch loan_path(@account), params: {
+      account: {
+        accountable_attributes: {
+          id: @account.accountable_id,
+          amortization_method: "annual_fee_in_arrears"
+        }
+      }
+    }
+
+    assert_equal "annual_fee_in_arrears", @account.loan.reload.amortization_method,
+                 "the controller filtered out the amortization method the user chose"
+  end
+
   test "saving principal_only_transfers queues a balance sync" do
     patch loan_path(@account), params: {
       account: {

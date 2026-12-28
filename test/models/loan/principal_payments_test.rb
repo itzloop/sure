@@ -20,6 +20,31 @@ class Loan::PrincipalPaymentsTest < ActiveSupport::TestCase
     assert_equal BigDecimal("-1800"), change.net
   end
 
+  # The replay used to charge every period's interest off the loan's flat
+  # nominal rate (RateResolver) regardless of amortization_method, so an
+  # annual_fee_in_arrears loan's ledger was charged ordinary monthly interest
+  # (110,000 * 4% / 12 = 366.67) instead of the once-a-year fee the contract
+  # actually charges (4,400 on the first due date, 0 every other month).
+  test "an annual fee-in-arrears loan's ledger replay charges the fee, not ordinary monthly interest" do
+    account = create_loan_account(
+      amortization_method: "annual_fee_in_arrears", interest_rate: 4, term_months: 120, initial_balance: 110_000,
+      entries: [
+        { type: "opening_anchor", date: OPENING_DATE, balance: 110_000 },
+        { type: "transaction", date: Date.new(2026, 2, 1), amount: -4_400 },
+        { type: "transaction", date: Date.new(2026, 3, 1), amount: -1_000 }
+      ]
+    )
+
+    payments = principal_payments(account)
+    fee_due_date = payments.change_for(Date.new(2026, 2, 1))
+    regular_due_date = payments.change_for(Date.new(2026, 3, 1))
+
+    assert_equal BigDecimal("4400"), fee_due_date.interest_paid
+    assert_equal BigDecimal("0"), fee_due_date.principal_paid
+    assert_equal BigDecimal("0"), regular_due_date.interest_paid
+    assert_equal BigDecimal("1000"), regular_due_date.principal_paid
+  end
+
   test "a payment below accrued interest does not reduce principal" do
     account = create_loan_account(entries: [
       { type: "opening_anchor", date: OPENING_DATE, balance: 20_000 },

@@ -237,8 +237,8 @@ class Loan
           starting_balance: current_balance.amount,
           accrual_start_date: current_period_start,
           payment_schedule: remaining_payment_dates,
-          accrual_rate_for: rate_resolver.method(:accrual_rate_for),
-          re_amortisation_events: rate_resolver.method(:re_amortisation_events),
+          accrual_rate_for: strategy.accrual_rate_for,
+          re_amortisation_events: strategy.re_amortisation_events,
           # The contract's own repayment, period by period. Not :reamortize:
           # that re-sizes off the balance in front of it, and for a borrower
           # who is ahead that shrinks the repayment until the loan lands back
@@ -258,13 +258,21 @@ class Loan
           # to the simulator's default, a loan on actual/365 would be projected
           # on a flat twelfth beside a schedule that is not, and a borrower
           # exactly on contract would be quoted interest saved or lost that
-          # only the difference in basis produced.
-          day_count_convention: loan.day_count_convention
+          # only the difference in basis produced. A strategy that insists on
+          # its own convention (annual_fee_in_arrears, see
+          # Loan::AmortizationMethods) overrides it here too, for the same
+          # reason it overrides it in AmortizationSchedule.for.
+          day_count_convention: strategy.day_count_convention || loan.day_count_convention
         ).run
       end
 
-      def rate_resolver
-        @rate_resolver ||= RateResolver.for(loan)
+      # The same dispatch AmortizationSchedule.for used to build `schedule`,
+      # so the projection prices a period exactly as the contract does --
+      # otherwise a method whose interest is not the loan's flat rate (see
+      # Loan::AmortizationMethods::AnnualFeeInArrears) would be projected at
+      # ordinary monthly interest instead of its own.
+      def strategy
+        @strategy ||= Loan::AmortizationMethods.for(loan)
       end
 
       def currency_precision

@@ -1,0 +1,2760 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  data:
+    configuration: |
+      files:
+      - name: nft.env
+        mode: "0600"
+        content: |
+          HOST_IP=172.30.55.97
+          READONLY_CHECK_ENABLED=true
+          # Storage thresholds for automatic read-only mode
+          READONLY_THRESHOLD_PERCENT=99
+          NORMAL_THRESHOLD_PERCENT=98
+          READONLY_THRESHOLD_FREE_MB=512
+          NORMAL_THRESHOLD_FREE_MB=1024
+          MONITOR_FS=/
+      - name: nft-hotreload.env
+        mode: "0600"
+        content: |
+          EXCLUDE_PRIMARY_FROM_READER_ENDPOINT=false
+      - name: patroni.yaml
+        mode: "0600"
+        content: "namespace: \"fee4bbf5-342d-4243-b4aa-f0bee508c39a\"\nscope: \"gitlab-d8c2dd41-1675-4865-81df-4bb458a90c3c\"\nname:
+          \"gitlab-0\"\nlog:\n  type: \"json\"\n  level: 20\n  file_num: 3\n  file_size:
+          10485760 # 10MB. Should be in bytes.\n  dir: \"/db/patroni/logs\"\netcd3:\n  hosts:
+          \"internal.thr3.etcd.postgresql.db.sotoon.ir:2381\"\n  use_proxies: true\n  protocol:
+          \"https\"\n  username: \"gitlab-d8c2dd41-1675-4865-81df-4bb458a90c3c\"\n  password:
+          \"fOJq1ayx_jk6VV3tHPdEQvklbsB5QTjB\"\nbootstrap:\n  initdb:\n    - encoding: \"UTF8\"\n
+          \   - locale: \"en_US.UTF-8\"\n  dcs:  \n    loop_wait: 10\n    ttl: 30\n    retry_timeout:
+          10\n    max_timeline_history: 2 # 2 is enough here, 100 may be good for debugging
+          purposes\n    primary_start_timeout: 300\n    primary_stop_timeout: 300\n    synchronous_mode:
+          true\n    # patroni will automatically reduce the below config to the number of
+          nodes available\n    # this way, we won't have to reload config for adding/deleting
+          nodes\n    synchronous_node_count: 999\n    failsafe_mode: true\n    ignore_slots:\n
+          \     - type: logical\n    postgresql:\n      use_pg_rewind: true\n      parameters:\n
+          \       archive_command: \"pgbackrest --stanza gitlab archive-push %p\"\n        archive_mode:
+          \"on\"\n        archive_timeout: \"900\"\n        effective_cache_size: \"2458MB\"\n
+          \       effective_io_concurrency: \"4\"\n        extwlist.custom_path: \"/db/configs/pgextwlist\"\n
+          \       local_preload_libraries: \"pgextwlist\"\n        maintenance_work_mem:
+          \"205MB\"\n        max_connections: \"127\"\n        max_parallel_maintenance_workers:
+          \"1\"\n        max_parallel_workers: \"1\"\n        max_parallel_workers_per_gather:
+          \"1\"\n        max_wal_size: \"2GB\"\n        max_worker_processes: \"4\"\n        min_wal_size:
+          \"512MB\"\n        random_page_cost: \"2.0\"\n        restore_command: \"pgbackrest
+          --stanza gitlab --repo 1 archive-get %f %p\"\n        shared_buffers: \"819MB\"\n
+          \       shared_preload_libraries: \"pg_stat_statements,timescaledb,pgaudit\"\n
+          \       synchronous_commit: \"remote_apply\"\n        unix_socket_directories:
+          \"/db/patroni/pg.sock.d\"\n        wal_compression: \"zstd\"\n        wal_keep_size:
+          \"2GB\"\n        wal_level: \"replica\"\n        work_mem: \"6MB\"\n      pg_hba:\n
+          \       - local postgres postgres trust\n        - local replication replication
+          trust\n        - local replication rewind trust\n        - host all all 0.0.0.0/0
+          scram-sha-256\n        - host replication replication 0.0.0.0/0 scram-sha-256\n
+          \       - host replication rewind 0.0.0.0/0 scram-sha-256\n        - host replication
+          sdb_admin 0.0.0.0/0 scram-sha-256\n  post_bootstrap: /db/configs/post_bootstrap.sh\npostgresql:\n
+          \ # Used by Patroni once this is (or becomes) a normal, non-remote-sourced cluster:
+          promoted\n  # standby clusters, or any cluster that was never a standby cluster.
+          Uses this cluster's OWN\n  # stanza/repos. Does NOT apply while bootstrap.dcs.standby_cluster
+          is still present/active --\n  # see standby_cluster.create_replica_methods above
+          for that case.\n  create_replica_methods:\n    - basebackup\n    - pgbackrest_gitlab_repo1\n\n
+          \ # Method config sections below cover BOTH this list and standby_cluster.create_replica_methods\n
+          \ # above -- Patroni resolves a method's command/params from here regardless of
+          which list\n  # referenced its name, so pgbackrest_parent_<parentStanza>_repoN
+          must be defined here too\n  # even though it never appears in create_replica_methods
+          above.\n  basebackup:\n    checkpoint: fast\n  pgbackrest_gitlab_repo1:\n    command:
+          pgbackrest --stanza=gitlab --repo 1 --delta restore\n    keep_data: true\n    no_leader:
+          1\n    no_params: true\n  authentication:\n    superuser:\n      username: \"postgres\"\n
+          \     password: \"w4_NPUMLYF6UBHbyTh4KmYf2Il65BY0R\"\n    replication:\n      username:
+          \"replication\"\n      password: \"AoYDXa1MbPbK7WBuhS4h0T4wEUzDL1P3\"\n    rewind:\n
+          \     username: \"rewind\"\n      password: \"pGNdPIOCdbrmMDL5WgVQADqgJpzfNlub\"\n
+          \ connect_address: \"172.30.55.97:5432\"\n  listen: \"*:5432\"\n  data_dir: \"/db/data/pg\"\n
+          \ bin_dir: \"/usr/lib/postgresql/18/bin\"\n  use_unix_socket: true\n  use_unix_socket_repl:
+          true\n  pgpass: \"/db/patroni/.pgpass\"\nrestapi:\n  connect_address: \"172.30.55.97:8008\"\n
+          \ listen: \"*:8008\"\n  authentication:\n    username: \"patroni\"\n    password:
+          \"VvcWVRmk9BIydOU_b2B7fBqlPLYwI8m5\"\ntags:\n  clonefrom: true\n"
+      - name: pgbackrest.conf
+        mode: "0600"
+        content: |
+          [global]
+          repo1-type=s3
+          repo1-s3-endpoint=https://s3.thr3.sotoon.ir
+          repo1-s3-uri-style=path
+          repo1-s3-key=35505e44d6c6972827ec74a628e3e577a9a13651
+          repo1-s3-key-secret=a9a146030df22209bfaa4f10828a3a3a57b268677b2f364111eb1ebc3275ea44d4453f5ae0bbb88a
+          repo1-s3-bucket=sdb-pg-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+          repo1-path=/gitlab-d8c2dd41-1675-4865-81df-4bb458a90c3c-enc
+          repo1-retention-full=3
+          repo1-retention-full-type=time
+          repo1-s3-region=eu-west-1
+          repo1-cipher-type=aes-256-cbc
+          repo1-cipher-pass=z17ZjnX46jsC4KSOahq_OTUs4iaAHf5w
+
+          process-max=2
+          log-level-console=info
+          start-fast=y
+          stop-auto=y
+          lock-path=/tmp/
+
+          compress-type=lz4
+          compress-level=1
+          archive-async=y
+          spool-path=/db/data/pgbackrest/spool
+          [global:archive-push]
+          process-max=2
+
+          [global:archive-get]
+          process-max=2
+          archive-get-queue-max=1024MB
+
+          [gitlab]
+          pg1-path=/db/data/pg
+          pg1-user=postgres
+          pg1-socket-path=/db/patroni/pg.sock.d
+      - name: post_bootstrap.sh
+        mode: "0700"
+        content: "#!/bin/bash\n\npsql -h /db/patroni/pg.sock.d <<'EOF'\nDO $$\nBEGIN\n    CREATE
+          ROLE sdb_admin WITH ENCRYPTED PASSWORD 'Ah5UZsSkPbUm7WhgA0aOCssMRT2PzJ8t' CREATEDB
+          CREATEROLE LOGIN REPLICATION;\n    ALTER ROLE sdb_admin SET extwlist.extensions
+          = \n      'adminpack, amcheck, autoinc,\n      bloom, btree_gin, btree_gist,\n
+          \     citext, cube,\n      dblink, dict_int, dict_xsyn,\n      earthdistance,\n
+          \     file_fdw, fuzzystrmatch,\n      hstore,\n      insert_username, intagg,
+          intarray, isn,\n      jalali_utils,\n      lo, ltree,\n      moddatetime,\n      pageinspect,
+          pg_buffercache, pg_freespacemap, pg_prewarm,\n      pg_repack, pg_stat_statements,
+          pg_trgm, pg_visibility, pgcrypto,\n      pgrowlocks, pgstattuple, plpgsql,\n      pgaudit,\n
+          \     postgis, postgis_raster, postgis_sfcgal, postgis_topology,\n      postgres_fdw,\n
+          \     refint,\n      seg, sslinfo,\n      tablefunc, tcn, timescaledb, timescaledb_toolkit,
+          tsm_system_rows, tsm_system_time,\n      unaccent, uuid-ossp,\n      vector,\n
+          \     xml2';\n    CREATE ROLE sdb_monitoring WITH ENCRYPTED PASSWORD 'MkeOtkzy4b1SobuRRSeickKPrT47cL5a'
+          LOGIN;\n    GRANT pg_monitor TO sdb_monitoring;\n    GRANT ALL PRIVILEGES ON SCHEMA
+          public TO sdb_admin WITH GRANT OPTION;\n    \n    GRANT pg_monitor, pg_create_subscription
+          TO sdb_admin WITH ADMIN OPTION;\n    \nEND;\n$$;\nEOF"
+      - name: post_pitr.sh
+        mode: "0700"
+        content: |-
+          #!/bin/bash
+          set -e
+
+          echo "Running post-PITR bootstrap tasks..."
+
+          # Wait for PostgreSQL to be ready
+          until pg_isready -h /db/patroni/pg.sock.d -U postgres; do
+            echo "Waiting for PostgreSQL to be ready..."
+            sleep 2
+          done
+
+          echo "PITR restore completed successfully"
+      - name: postgres_exporter.env
+        mode: "0600"
+        content: |
+          DATA_SOURCE_URI=127.0.0.1:5432/postgres?sslmode=disable
+          # TODO change the user to non Superuser
+          DATA_SOURCE_USER='postgres'
+          DATA_SOURCE_PASS='w4_NPUMLYF6UBHbyTh4KmYf2Il65BY0R'
+      - name: scrape_configs.yaml
+        mode: "0600"
+        content: |
+          global:
+            external_labels:
+              workspace_name: "postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              workspace_id: "fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              subnet: "tools"
+              cluster: "gitlab"
+              instance: "gitlab-0"
+              instance_id: "136535e1-895c-4eb1-a50c-ec40ba6378f8"
+              sdb_service: "postgresql"
+              sdb_component: "patroni"
+          scrape_configs:
+            - job_name: node-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9100
+            - job_name: postgres-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9187
+            - job_name: pgbackrest-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9854
+            - job_name: patroni
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8008
+            - job_name: configuration-manager
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8081
+            - job_name: agent
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8091
+            - job_name: migration
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9102
+            - job_name: blackbox-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9115
+            - job_name: 'blackbox-probe-loadbalancer'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.188:5432
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: loadbalancer
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-s3'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - https://s3.thr3.sotoon.ir
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: s3
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-privateendpoint'
+              metrics_path: /probe
+              params:
+                module: [tls_connect]
+              static_configs:
+                - targets:
+                    - api.internal.thr3.db.sotoon.ir:443
+                  labels:
+                    endpoint: controller
+                - targets:
+                    - internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+                  labels:
+                    endpoint: etcd
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: privateendpoint
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-patroni'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - http://127.0.0.1:8008/liveness
+                    - http://127.0.0.1:8008/readiness
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: patroni
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-nft'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.97:54320
+                    - 172.30.55.97:54321
+                    - 172.30.55.97:54322
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: nft
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+      - name: blackbox.yml
+        mode: "0600"
+        content: |
+          modules:
+            tcp_connect:
+              prober: tcp
+              timeout: 5s
+            http_2xx:
+              prober: http
+              timeout: 5s
+              http:
+                method: GET
+                preferred_ip_protocol: ip4
+                fail_if_not_ssl: false
+            tls_connect:
+              prober: tcp
+              timeout: 5s
+              tcp:
+                tls: true
+      - name: stanza.env
+        mode: "0600"
+        content: |
+          STANZA=gitlab
+          BACKUP_REPOS=1
+      - name: vmagent.env
+        mode: "0600"
+        content: |
+          SCRAPE_CONFIG=/db/configs/scrape_configs.yaml
+          REMOTE_WRITE_URL=https://metrics.internal.thr3.db.sotoon.ir/api/v1/write
+          REMOTE_WRITE_USERNAME=sdb-pg-writer
+          REMOTE_WRITE_PASSWORD=dIa4B2aGTz2gm9FGewfaKe12REV6YP
+      - name: pgextwlist/pg_repack/after-create.sql
+        mode: "0600"
+        content: |
+          -- pg_repack after-create SQL script
+          -- Generated for cluster: gitlab
+
+          -- Grant necessary permissions for pg_repack
+          GRANT ALL ON SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.primary_keys to sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.tables to sdb_admin WITH GRANT OPTION;
+      - name: pgextwlist/postgres_fdw/after-create.sql
+        mode: "0600"
+        content: |-
+          -- postgres_fdw after-create SQL script
+          -- Grant necessary permissions for postgres_fdw
+          GRANT USAGE ON FOREIGN DATA WRAPPER postgres_fdw TO sdb_admin WITH GRANT OPTION;
+      - name: docker-compose.env
+        mode: "0600"
+        content: |
+          SHM_SIZE=1228
+      - name: fluentbit/fluentbit.conf
+        mode: "0400"
+        content: "[SERVICE]\n    flush                      15\n    log_level                  warning\n
+          \   parsers_file               /etc/fluent-bit/parsers.conf\n    storage.path
+          \              /var/lib/fluent-bit/storage/sdb-pg-gitlab-0\n    storage.max_chunks_up
+          \     40\n\n    # Scheduler settings for handling retry logic.\n    scheduler.cap
+          \             10\n    scheduler.base             10\n    \n[INPUT]\n    name                       tail\n
+          \   path                       /var/lib/docker/containers/*/*.log, /db/patroni/logs/*.log\n
+          \   parser                     docker\n    tag                        internal\n
+          \   storage.type               filesystem\n    skip_long_lines            on\n
+          \   \n[FILTER]\n    name                       record_modifier\n    match                      internal\n
+          \   record                     sdb_service postgresql    \n    record                     cluster
+          gitlab\n    record                     instance gitlab-0\n    record                     instance_id
+          136535e1-895c-4eb1-a50c-ec40ba6378f8\n    record                     workspace_id
+          fee4bbf5-342d-4243-b4aa-f0bee508c39a\n    record                     workspace_name
+          postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a\n\n# Output 1: Local logging endpoint.\n[OUTPUT]\n
+          \   name                       http\n    match                      internal\n
+          \   host                       logging.internal.thr3.db.sotoon.ir\n    port                       443\n
+          \   tls                        true\n    uri                        /sdb-pg\n
+          \   tls.verify                 on\n    http_user                  internal-logging-user\n
+          \   http_passwd                gsRe2msbdZFQfdx331fCw2qQp\n    format                     json_lines\n
+          \   storage.total_limit_size   20MB\n    \n    # Retry settings\n    retry_limit
+          \               180\n    \n    # Connection settings\n    net.keepalive              on\n
+          \   net.keepalive_idle_timeout 60\n    net.connect_timeout        10\n\n\n"
+      - name: fluentbit/fluentbit.env
+        mode: "0400"
+        content: enable=false
+      - name: migration.env
+        mode: "0600"
+        content: |
+          MIGRATION_ENABLED=false
+          DATABASE_URI=postgres://postgres:w4_NPUMLYF6UBHbyTh4KmYf2Il65BY0R@172.30.55.97:5432/postgres
+          ETCD_KEY=/migration/fee4bbf5-342d-4243-b4aa-f0bee508c39a/gitlab-d8c2dd41-1675-4865-81df-4bb458a90c3c
+          ETCD_ADDRESS=https://internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+          ETCDCTL_USER=gitlab-d8c2dd41-1675-4865-81df-4bb458a90c3c:fOJq1ayx_jk6VV3tHPdEQvklbsB5QTjB
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-11-03T11:30:39Z"
+    labels:
+      postgresql.db.sotoon.ir/cluster: gitlab
+      postgresql.db.sotoon.ir/component: postgresql
+      postgresql.db.sotoon.ir/service: postgresql
+    name: gitlab-0
+    namespace: postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+    ownerReferences:
+    - apiVersion: postgresql.db.sotoon.ir/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: PostgresqlInstance
+      name: gitlab-0
+      uid: 136535e1-895c-4eb1-a50c-ec40ba6378f8
+    resourceVersion: "171487212"
+    uid: f799c6ea-87b5-4dee-88e9-2fc3027cea86
+- apiVersion: v1
+  data:
+    configuration: |
+      files:
+      - name: nft.env
+        mode: "0600"
+        content: |
+          HOST_IP=172.30.55.189
+          READONLY_CHECK_ENABLED=true
+          # Storage thresholds for automatic read-only mode
+          READONLY_THRESHOLD_PERCENT=99
+          NORMAL_THRESHOLD_PERCENT=98
+          READONLY_THRESHOLD_FREE_MB=512
+          NORMAL_THRESHOLD_FREE_MB=1024
+          MONITOR_FS=/
+      - name: nft-hotreload.env
+        mode: "0600"
+        content: |
+          EXCLUDE_PRIMARY_FROM_READER_ENDPOINT=false
+      - name: patroni.yaml
+        mode: "0600"
+        content: "namespace: \"fee4bbf5-342d-4243-b4aa-f0bee508c39a\"\nscope: \"grafana-9e0c20f1-3c7d-41cc-ad28-96b468a9b87e\"\nname:
+          \"grafana-0\"\nlog:\n  type: \"json\"\n  level: 20\n  file_num: 3\n  file_size:
+          10485760 # 10MB. Should be in bytes.\n  dir: \"/db/patroni/logs\"\netcd3:\n  hosts:
+          \"internal.thr3.etcd.postgresql.db.sotoon.ir:2381\"\n  use_proxies: true\n  protocol:
+          \"https\"\n  username: \"grafana-9e0c20f1-3c7d-41cc-ad28-96b468a9b87e\"\n  password:
+          \"FPCW0Lgm5aMhcBIZ-WXOAtRWkMbBaLHQ\"\nbootstrap:\n  initdb:\n    - encoding: \"UTF8\"\n
+          \   - locale: \"en_US.UTF-8\"\n  dcs:  \n    loop_wait: 10\n    ttl: 30\n    retry_timeout:
+          10\n    max_timeline_history: 2 # 2 is enough here, 100 may be good for debugging
+          purposes\n    primary_start_timeout: 300\n    primary_stop_timeout: 300\n    synchronous_mode:
+          true\n    # patroni will automatically reduce the below config to the number of
+          nodes available\n    # this way, we won't have to reload config for adding/deleting
+          nodes\n    synchronous_node_count: 999\n    failsafe_mode: true\n    ignore_slots:\n
+          \     - type: logical\n    postgresql:\n      use_pg_rewind: true\n      parameters:\n
+          \       archive_command: \"pgbackrest --stanza grafana archive-push %p\"\n        archive_mode:
+          \"on\"\n        archive_timeout: \"900\"\n        effective_cache_size: \"2458MB\"\n
+          \       effective_io_concurrency: \"16\"\n        extwlist.custom_path: \"/db/configs/pgextwlist\"\n
+          \       local_preload_libraries: \"pgextwlist\"\n        maintenance_work_mem:
+          \"205MB\"\n        max_connections: \"127\"\n        max_parallel_maintenance_workers:
+          \"1\"\n        max_parallel_workers: \"1\"\n        max_parallel_workers_per_gather:
+          \"1\"\n        max_wal_size: \"1GB\"\n        max_worker_processes: \"4\"\n        min_wal_size:
+          \"256MB\"\n        random_page_cost: \"1.7\"\n        restore_command: \"pgbackrest
+          --stanza grafana --repo 1 archive-get %f %p\"\n        shared_buffers: \"819MB\"\n
+          \       shared_preload_libraries: \"pg_stat_statements,timescaledb,pgaudit\"\n
+          \       synchronous_commit: \"remote_apply\"\n        unix_socket_directories:
+          \"/db/patroni/pg.sock.d\"\n        wal_compression: \"zstd\"\n        wal_keep_size:
+          \"1GB\"\n        wal_level: \"replica\"\n        work_mem: \"6MB\"\n      pg_hba:\n
+          \       - local postgres postgres trust\n        - local replication replication
+          trust\n        - local replication rewind trust\n        - host all all 0.0.0.0/0
+          scram-sha-256\n        - host replication replication 0.0.0.0/0 scram-sha-256\n
+          \       - host replication rewind 0.0.0.0/0 scram-sha-256\n        - host replication
+          sdb_admin 0.0.0.0/0 scram-sha-256\n  post_bootstrap: /db/configs/post_bootstrap.sh\npostgresql:\n
+          \ # Used by Patroni once this is (or becomes) a normal, non-remote-sourced cluster:
+          promoted\n  # standby clusters, or any cluster that was never a standby cluster.
+          Uses this cluster's OWN\n  # stanza/repos. Does NOT apply while bootstrap.dcs.standby_cluster
+          is still present/active --\n  # see standby_cluster.create_replica_methods above
+          for that case.\n  create_replica_methods:\n    - basebackup\n    - pgbackrest_grafana_repo1\n\n
+          \ # Method config sections below cover BOTH this list and standby_cluster.create_replica_methods\n
+          \ # above -- Patroni resolves a method's command/params from here regardless of
+          which list\n  # referenced its name, so pgbackrest_parent_<parentStanza>_repoN
+          must be defined here too\n  # even though it never appears in create_replica_methods
+          above.\n  basebackup:\n    checkpoint: fast\n  pgbackrest_grafana_repo1:\n    command:
+          pgbackrest --stanza=grafana --repo 1 --delta restore\n    keep_data: true\n    no_leader:
+          1\n    no_params: true\n  authentication:\n    superuser:\n      username: \"postgres\"\n
+          \     password: \"p73fN7TKC95TYkroqOaX135ktqyhuvWz\"\n    replication:\n      username:
+          \"replication\"\n      password: \"gznSWGvNgP3ce6ITvsDx4AgzCG5HUGgm\"\n    rewind:\n
+          \     username: \"rewind\"\n      password: \"uNU9GaFctGjDMHbfLV5X5L897M7mLiUU\"\n
+          \ connect_address: \"172.30.55.189:5432\"\n  listen: \"*:5432\"\n  data_dir: \"/db/data/pg\"\n
+          \ bin_dir: \"/usr/lib/postgresql/18/bin\"\n  use_unix_socket: true\n  use_unix_socket_repl:
+          true\n  pgpass: \"/db/patroni/.pgpass\"\nrestapi:\n  connect_address: \"172.30.55.189:8008\"\n
+          \ listen: \"*:8008\"\n  authentication:\n    username: \"patroni\"\n    password:
+          \"CPnxymO6A3PRjAOYVuNadPAvHu0rKEbi\"\ntags:\n  clonefrom: true\n"
+      - name: pgbackrest.conf
+        mode: "0600"
+        content: |
+          [global]
+          repo1-type=s3
+          repo1-s3-endpoint=https://s3.thr3.sotoon.ir
+          repo1-s3-uri-style=path
+          repo1-s3-key=35505e44d6c6972827ec74a628e3e577a9a13651
+          repo1-s3-key-secret=a9a146030df22209bfaa4f10828a3a3a57b268677b2f364111eb1ebc3275ea44d4453f5ae0bbb88a
+          repo1-s3-bucket=sdb-pg-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+          repo1-path=/grafana-9e0c20f1-3c7d-41cc-ad28-96b468a9b87e-enc
+          repo1-retention-full=3
+          repo1-retention-full-type=time
+          repo1-s3-region=eu-west-1
+          repo1-cipher-type=aes-256-cbc
+          repo1-cipher-pass=Pm3vskLpOurktN0z-JT1W8dwO7_Ua_TD
+
+          process-max=2
+          log-level-console=info
+          start-fast=y
+          stop-auto=y
+          lock-path=/tmp/
+
+          compress-type=lz4
+          compress-level=1
+          archive-async=y
+          spool-path=/db/data/pgbackrest/spool
+          [global:archive-push]
+          process-max=2
+
+          [global:archive-get]
+          process-max=2
+          archive-get-queue-max=1024MB
+
+          [grafana]
+          pg1-path=/db/data/pg
+          pg1-user=postgres
+          pg1-socket-path=/db/patroni/pg.sock.d
+      - name: post_bootstrap.sh
+        mode: "0700"
+        content: "#!/bin/bash\n\npsql -h /db/patroni/pg.sock.d <<'EOF'\nDO $$\nBEGIN\n    CREATE
+          ROLE sdb_admin WITH ENCRYPTED PASSWORD '3CI3bSrdtaQFvbfbr_Mp6RT_BdprKycq' CREATEDB
+          CREATEROLE LOGIN REPLICATION;\n    ALTER ROLE sdb_admin SET extwlist.extensions
+          = \n      'adminpack, amcheck, autoinc,\n      bloom, btree_gin, btree_gist,\n
+          \     citext, cube,\n      dblink, dict_int, dict_xsyn,\n      earthdistance,\n
+          \     file_fdw, fuzzystrmatch,\n      hstore,\n      insert_username, intagg,
+          intarray, isn,\n      jalali_utils,\n      lo, ltree,\n      moddatetime,\n      pageinspect,
+          pg_buffercache, pg_freespacemap, pg_prewarm,\n      pg_repack, pg_stat_statements,
+          pg_trgm, pg_visibility, pgcrypto,\n      pgrowlocks, pgstattuple, plpgsql,\n      pgaudit,\n
+          \     postgis, postgis_raster, postgis_sfcgal, postgis_topology,\n      postgres_fdw,\n
+          \     refint,\n      seg, sslinfo,\n      tablefunc, tcn, timescaledb, timescaledb_toolkit,
+          tsm_system_rows, tsm_system_time,\n      unaccent, uuid-ossp,\n      vector,\n
+          \     xml2';\n    CREATE ROLE sdb_monitoring WITH ENCRYPTED PASSWORD 'QyZRW1ZEU70q0IAdwQsr-s-eK5Mm6Ywt'
+          LOGIN;\n    GRANT pg_monitor TO sdb_monitoring;\n    GRANT ALL PRIVILEGES ON SCHEMA
+          public TO sdb_admin WITH GRANT OPTION;\n    \n    GRANT pg_monitor, pg_create_subscription
+          TO sdb_admin WITH ADMIN OPTION;\n    \nEND;\n$$;\nEOF"
+      - name: post_pitr.sh
+        mode: "0700"
+        content: |-
+          #!/bin/bash
+          set -e
+
+          echo "Running post-PITR bootstrap tasks..."
+
+          # Wait for PostgreSQL to be ready
+          until pg_isready -h /db/patroni/pg.sock.d -U postgres; do
+            echo "Waiting for PostgreSQL to be ready..."
+            sleep 2
+          done
+
+          echo "PITR restore completed successfully"
+      - name: postgres_exporter.env
+        mode: "0600"
+        content: |
+          DATA_SOURCE_URI=127.0.0.1:5432/postgres?sslmode=disable
+          # TODO change the user to non Superuser
+          DATA_SOURCE_USER='postgres'
+          DATA_SOURCE_PASS='p73fN7TKC95TYkroqOaX135ktqyhuvWz'
+      - name: scrape_configs.yaml
+        mode: "0600"
+        content: |
+          global:
+            external_labels:
+              workspace_name: "postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              workspace_id: "fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              subnet: "tools"
+              cluster: "grafana"
+              instance: "grafana-0"
+              instance_id: "be45f2c1-a9fe-48df-8da6-828908a3de71"
+              sdb_service: "postgresql"
+              sdb_component: "patroni"
+          scrape_configs:
+            - job_name: node-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9100
+            - job_name: postgres-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9187
+            - job_name: pgbackrest-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9854
+            - job_name: patroni
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8008
+            - job_name: configuration-manager
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8081
+            - job_name: agent
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8091
+            - job_name: migration
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9102
+            - job_name: blackbox-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9115
+            - job_name: 'blackbox-probe-loadbalancer'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.35:5432
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: loadbalancer
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-s3'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - https://s3.thr3.sotoon.ir
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: s3
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-privateendpoint'
+              metrics_path: /probe
+              params:
+                module: [tls_connect]
+              static_configs:
+                - targets:
+                    - api.internal.thr3.db.sotoon.ir:443
+                  labels:
+                    endpoint: controller
+                - targets:
+                    - internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+                  labels:
+                    endpoint: etcd
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: privateendpoint
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-patroni'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - http://127.0.0.1:8008/liveness
+                    - http://127.0.0.1:8008/readiness
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: patroni
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-nft'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.189:54320
+                    - 172.30.55.189:54321
+                    - 172.30.55.189:54322
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: nft
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+      - name: blackbox.yml
+        mode: "0600"
+        content: |
+          modules:
+            tcp_connect:
+              prober: tcp
+              timeout: 5s
+            http_2xx:
+              prober: http
+              timeout: 5s
+              http:
+                method: GET
+                preferred_ip_protocol: ip4
+                fail_if_not_ssl: false
+            tls_connect:
+              prober: tcp
+              timeout: 5s
+              tcp:
+                tls: true
+      - name: stanza.env
+        mode: "0600"
+        content: |
+          STANZA=grafana
+          BACKUP_REPOS=1
+      - name: vmagent.env
+        mode: "0600"
+        content: |
+          SCRAPE_CONFIG=/db/configs/scrape_configs.yaml
+          REMOTE_WRITE_URL=https://metrics.internal.thr3.db.sotoon.ir/api/v1/write
+          REMOTE_WRITE_USERNAME=sdb-pg-writer
+          REMOTE_WRITE_PASSWORD=dIa4B2aGTz2gm9FGewfaKe12REV6YP
+      - name: pgextwlist/pg_repack/after-create.sql
+        mode: "0600"
+        content: |
+          -- pg_repack after-create SQL script
+          -- Generated for cluster: grafana
+
+          -- Grant necessary permissions for pg_repack
+          GRANT ALL ON SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.primary_keys to sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.tables to sdb_admin WITH GRANT OPTION;
+      - name: pgextwlist/postgres_fdw/after-create.sql
+        mode: "0600"
+        content: |-
+          -- postgres_fdw after-create SQL script
+          -- Grant necessary permissions for postgres_fdw
+          GRANT USAGE ON FOREIGN DATA WRAPPER postgres_fdw TO sdb_admin WITH GRANT OPTION;
+      - name: docker-compose.env
+        mode: "0600"
+        content: |
+          SHM_SIZE=1228
+      - name: fluentbit/fluentbit.conf
+        mode: "0400"
+        content: "[SERVICE]\n    flush                      15\n    log_level                  warning\n
+          \   parsers_file               /etc/fluent-bit/parsers.conf\n    storage.path
+          \              /var/lib/fluent-bit/storage/sdb-pg-grafana-0\n    storage.max_chunks_up
+          \     40\n\n    # Scheduler settings for handling retry logic.\n    scheduler.cap
+          \             10\n    scheduler.base             10\n    \n[INPUT]\n    name                       tail\n
+          \   path                       /var/lib/docker/containers/*/*.log, /db/patroni/logs/*.log\n
+          \   parser                     docker\n    tag                        internal\n
+          \   storage.type               filesystem\n    skip_long_lines            on\n
+          \   \n[FILTER]\n    name                       record_modifier\n    match                      internal\n
+          \   record                     sdb_service postgresql    \n    record                     cluster
+          grafana\n    record                     instance grafana-0\n    record                     instance_id
+          be45f2c1-a9fe-48df-8da6-828908a3de71\n    record                     workspace_id
+          fee4bbf5-342d-4243-b4aa-f0bee508c39a\n    record                     workspace_name
+          postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a\n\n# Output 1: Local logging endpoint.\n[OUTPUT]\n
+          \   name                       http\n    match                      internal\n
+          \   host                       logging.internal.thr3.db.sotoon.ir\n    port                       443\n
+          \   tls                        true\n    uri                        /sdb-pg\n
+          \   tls.verify                 on\n    http_user                  internal-logging-user\n
+          \   http_passwd                gsRe2msbdZFQfdx331fCw2qQp\n    format                     json_lines\n
+          \   storage.total_limit_size   20MB\n    \n    # Retry settings\n    retry_limit
+          \               180\n    \n    # Connection settings\n    net.keepalive              on\n
+          \   net.keepalive_idle_timeout 60\n    net.connect_timeout        10\n\n\n"
+      - name: fluentbit/fluentbit.env
+        mode: "0400"
+        content: enable=false
+      - name: migration.env
+        mode: "0600"
+        content: |
+          MIGRATION_ENABLED=false
+          DATABASE_URI=postgres://postgres:p73fN7TKC95TYkroqOaX135ktqyhuvWz@172.30.55.189:5432/postgres
+          ETCD_KEY=/migration/fee4bbf5-342d-4243-b4aa-f0bee508c39a/grafana-9e0c20f1-3c7d-41cc-ad28-96b468a9b87e
+          ETCD_ADDRESS=https://internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+          ETCDCTL_USER=grafana-9e0c20f1-3c7d-41cc-ad28-96b468a9b87e:FPCW0Lgm5aMhcBIZ-WXOAtRWkMbBaLHQ
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-11-03T15:07:14Z"
+    labels:
+      postgresql.db.sotoon.ir/cluster: grafana
+      postgresql.db.sotoon.ir/component: postgresql
+      postgresql.db.sotoon.ir/service: postgresql
+    name: grafana-0
+    namespace: postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+    ownerReferences:
+    - apiVersion: postgresql.db.sotoon.ir/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: PostgresqlInstance
+      name: grafana-0
+      uid: be45f2c1-a9fe-48df-8da6-828908a3de71
+    resourceVersion: "171487221"
+    uid: 9a22b502-0c2f-4ed3-b5f0-99139db88f63
+- apiVersion: v1
+  data:
+    configuration: |
+      files:
+      - name: nft.env
+        mode: "0600"
+        content: |
+          HOST_IP=172.30.55.183
+          READONLY_CHECK_ENABLED=true
+          # Storage thresholds for automatic read-only mode
+          READONLY_THRESHOLD_PERCENT=99
+          NORMAL_THRESHOLD_PERCENT=98
+          READONLY_THRESHOLD_FREE_MB=512
+          NORMAL_THRESHOLD_FREE_MB=1024
+          MONITOR_FS=/
+      - name: nft-hotreload.env
+        mode: "0600"
+        content: |
+          EXCLUDE_PRIMARY_FROM_READER_ENDPOINT=false
+      - name: patroni.yaml
+        mode: "0600"
+        content: "namespace: \"fee4bbf5-342d-4243-b4aa-f0bee508c39a\"\nscope: \"incident-response-management-8896fa4f-4c90-43cd-9868-e62159026026\"\nname:
+          \"incident-response-management-0\"\nlog:\n  type: \"json\"\n  level: 20\n  file_num:
+          3\n  file_size: 10485760 # 10MB. Should be in bytes.\n  dir: \"/db/patroni/logs\"\netcd3:\n
+          \ hosts: \"internal.thr3.etcd.postgresql.db.sotoon.ir:2381\"\n  use_proxies: true\n
+          \ protocol: \"https\"\n  username: \"incident-response-management-8896fa4f-4c90-43cd-9868-e62159026026\"\n
+          \ password: \"ZTAHyxMeLr3efJaoWfFPd6V5st3dgaXs\"\nbootstrap:\n  initdb:\n    -
+          encoding: \"UTF8\"\n    - locale: \"en_US.UTF-8\"\n  dcs:  \n    loop_wait: 10\n
+          \   ttl: 30\n    retry_timeout: 10\n    max_timeline_history: 2 # 2 is enough
+          here, 100 may be good for debugging purposes\n    primary_start_timeout: 300\n
+          \   primary_stop_timeout: 300\n    synchronous_mode: true\n    # patroni will
+          automatically reduce the below config to the number of nodes available\n    #
+          this way, we won't have to reload config for adding/deleting nodes\n    synchronous_node_count:
+          999\n    failsafe_mode: true\n    ignore_slots:\n      - type: logical\n    postgresql:\n
+          \     use_pg_rewind: true\n      parameters:\n        archive_command: \"pgbackrest
+          --stanza incident-response-management archive-push %p\"\n        archive_mode:
+          \"on\"\n        archive_timeout: \"900\"\n        effective_cache_size: \"1229MB\"\n
+          \       effective_io_concurrency: \"4\"\n        extwlist.custom_path: \"/db/configs/pgextwlist\"\n
+          \       local_preload_libraries: \"pgextwlist\"\n        maintenance_work_mem:
+          \"102MB\"\n        max_connections: \"100\"\n        max_parallel_maintenance_workers:
+          \"1\"\n        max_parallel_workers: \"1\"\n        max_parallel_workers_per_gather:
+          \"1\"\n        max_wal_size: \"1GB\"\n        max_worker_processes: \"4\"\n        min_wal_size:
+          \"256MB\"\n        random_page_cost: \"2.0\"\n        restore_command: \"pgbackrest
+          --stanza incident-response-management --repo 1 archive-get %f %p\"\n        shared_buffers:
+          \"410MB\"\n        shared_preload_libraries: \"pg_stat_statements,timescaledb,pgaudit\"\n
+          \       synchronous_commit: \"remote_apply\"\n        unix_socket_directories:
+          \"/db/patroni/pg.sock.d\"\n        wal_compression: \"zstd\"\n        wal_keep_size:
+          \"1GB\"\n        wal_level: \"replica\"\n        work_mem: \"4MB\"\n      pg_hba:\n
+          \       - local postgres postgres trust\n        - local replication replication
+          trust\n        - local replication rewind trust\n        - host all all 0.0.0.0/0
+          scram-sha-256\n        - host replication replication 0.0.0.0/0 scram-sha-256\n
+          \       - host replication rewind 0.0.0.0/0 scram-sha-256\n        - host replication
+          sdb_admin 0.0.0.0/0 scram-sha-256\n  post_bootstrap: /db/configs/post_bootstrap.sh\npostgresql:\n
+          \ # Used by Patroni once this is (or becomes) a normal, non-remote-sourced cluster:
+          promoted\n  # standby clusters, or any cluster that was never a standby cluster.
+          Uses this cluster's OWN\n  # stanza/repos. Does NOT apply while bootstrap.dcs.standby_cluster
+          is still present/active --\n  # see standby_cluster.create_replica_methods above
+          for that case.\n  create_replica_methods:\n    - basebackup\n    - pgbackrest_incident-response-management_repo1\n\n
+          \ # Method config sections below cover BOTH this list and standby_cluster.create_replica_methods\n
+          \ # above -- Patroni resolves a method's command/params from here regardless of
+          which list\n  # referenced its name, so pgbackrest_parent_<parentStanza>_repoN
+          must be defined here too\n  # even though it never appears in create_replica_methods
+          above.\n  basebackup:\n    checkpoint: fast\n  pgbackrest_incident-response-management_repo1:\n
+          \   command: pgbackrest --stanza=incident-response-management --repo 1 --delta
+          restore\n    keep_data: true\n    no_leader: 1\n    no_params: true\n  authentication:\n
+          \   superuser:\n      username: \"postgres\"\n      password: \"lPLSUiIxir0M4-3Wggr4NAkxD0gPX7Kv\"\n
+          \   replication:\n      username: \"replication\"\n      password: \"O-EAq477qio6QspApGjvQT9IpvYlJMGh\"\n
+          \   rewind:\n      username: \"rewind\"\n      password: \"49pUxB6NVodaIn3p4JFSQ90DVl-P1SGT\"\n
+          \ connect_address: \"172.30.55.183:5432\"\n  listen: \"*:5432\"\n  data_dir: \"/db/data/pg\"\n
+          \ bin_dir: \"/usr/lib/postgresql/18/bin\"\n  use_unix_socket: true\n  use_unix_socket_repl:
+          true\n  pgpass: \"/db/patroni/.pgpass\"\nrestapi:\n  connect_address: \"172.30.55.183:8008\"\n
+          \ listen: \"*:8008\"\n  authentication:\n    username: \"patroni\"\n    password:
+          \"aB-OlGzls0Jnb-CSyRcafzn9bJiSnfnR\"\ntags:\n  clonefrom: true\n"
+      - name: pgbackrest.conf
+        mode: "0600"
+        content: |
+          [global]
+          repo1-type=s3
+          repo1-s3-endpoint=https://s3.thr3.sotoon.ir
+          repo1-s3-uri-style=path
+          repo1-s3-key=35505e44d6c6972827ec74a628e3e577a9a13651
+          repo1-s3-key-secret=a9a146030df22209bfaa4f10828a3a3a57b268677b2f364111eb1ebc3275ea44d4453f5ae0bbb88a
+          repo1-s3-bucket=sdb-pg-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+          repo1-path=/incident-response-management-8896fa4f-4c90-43cd-9868-e62159026026-enc
+          repo1-retention-full=3
+          repo1-retention-full-type=time
+          repo1-s3-region=eu-west-1
+          repo1-cipher-type=aes-256-cbc
+          repo1-cipher-pass=IDGqYdTWn9s33ejvPEnALipw9eFNnr8M
+
+          process-max=2
+          log-level-console=info
+          start-fast=y
+          stop-auto=y
+          lock-path=/tmp/
+
+          compress-type=none
+          compress-level=0
+          [global:archive-push]
+          process-max=1
+
+          [global:archive-get]
+          process-max=1
+          archive-get-queue-max=1024MB
+
+          [incident-response-management]
+          pg1-path=/db/data/pg
+          pg1-user=postgres
+          pg1-socket-path=/db/patroni/pg.sock.d
+      - name: post_bootstrap.sh
+        mode: "0700"
+        content: "#!/bin/bash\n\npsql -h /db/patroni/pg.sock.d <<'EOF'\nDO $$\nBEGIN\n    CREATE
+          ROLE sdb_admin WITH ENCRYPTED PASSWORD 'kuwBnFiX3-MiFguAhK8RmLknVPOdK_AS' CREATEDB
+          CREATEROLE LOGIN REPLICATION;\n    ALTER ROLE sdb_admin SET extwlist.extensions
+          = \n      'adminpack, amcheck, autoinc,\n      bloom, btree_gin, btree_gist,\n
+          \     citext, cube,\n      dblink, dict_int, dict_xsyn,\n      earthdistance,\n
+          \     file_fdw, fuzzystrmatch,\n      hstore,\n      insert_username, intagg,
+          intarray, isn,\n      jalali_utils,\n      lo, ltree,\n      moddatetime,\n      pageinspect,
+          pg_buffercache, pg_freespacemap, pg_prewarm,\n      pg_repack, pg_stat_statements,
+          pg_trgm, pg_visibility, pgcrypto,\n      pgrowlocks, pgstattuple, plpgsql,\n      pgaudit,\n
+          \     postgis, postgis_raster, postgis_sfcgal, postgis_topology,\n      postgres_fdw,\n
+          \     refint,\n      seg, sslinfo,\n      tablefunc, tcn, timescaledb, timescaledb_toolkit,
+          tsm_system_rows, tsm_system_time,\n      unaccent, uuid-ossp,\n      vector,\n
+          \     xml2';\n    CREATE ROLE sdb_monitoring WITH ENCRYPTED PASSWORD 'TPMTrMgw5dUg5gfRsHszoS0949StAD7O'
+          LOGIN;\n    GRANT pg_monitor TO sdb_monitoring;\n    GRANT ALL PRIVILEGES ON SCHEMA
+          public TO sdb_admin WITH GRANT OPTION;\n    \n    GRANT pg_monitor, pg_create_subscription
+          TO sdb_admin WITH ADMIN OPTION;\n    \nEND;\n$$;\nEOF"
+      - name: post_pitr.sh
+        mode: "0700"
+        content: |-
+          #!/bin/bash
+          set -e
+
+          echo "Running post-PITR bootstrap tasks..."
+
+          # Wait for PostgreSQL to be ready
+          until pg_isready -h /db/patroni/pg.sock.d -U postgres; do
+            echo "Waiting for PostgreSQL to be ready..."
+            sleep 2
+          done
+
+          echo "PITR restore completed successfully"
+      - name: postgres_exporter.env
+        mode: "0600"
+        content: |
+          DATA_SOURCE_URI=127.0.0.1:5432/postgres?sslmode=disable
+          # TODO change the user to non Superuser
+          DATA_SOURCE_USER='postgres'
+          DATA_SOURCE_PASS='lPLSUiIxir0M4-3Wggr4NAkxD0gPX7Kv'
+      - name: scrape_configs.yaml
+        mode: "0600"
+        content: |
+          global:
+            external_labels:
+              workspace_name: "postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              workspace_id: "fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              subnet: "tools"
+              cluster: "incident-response-management"
+              instance: "incident-response-management-0"
+              instance_id: "ff274c78-9559-4439-a88d-68f35a9949d8"
+              sdb_service: "postgresql"
+              sdb_component: "patroni"
+          scrape_configs:
+            - job_name: node-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9100
+            - job_name: postgres-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9187
+            - job_name: pgbackrest-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9854
+            - job_name: patroni
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8008
+            - job_name: configuration-manager
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8081
+            - job_name: agent
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8091
+            - job_name: migration
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9102
+            - job_name: blackbox-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9115
+            - job_name: 'blackbox-probe-loadbalancer'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.163:5432
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: loadbalancer
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-s3'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - https://s3.thr3.sotoon.ir
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: s3
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-privateendpoint'
+              metrics_path: /probe
+              params:
+                module: [tls_connect]
+              static_configs:
+                - targets:
+                    - api.internal.thr3.db.sotoon.ir:443
+                  labels:
+                    endpoint: controller
+                - targets:
+                    - internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+                  labels:
+                    endpoint: etcd
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: privateendpoint
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-patroni'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - http://127.0.0.1:8008/liveness
+                    - http://127.0.0.1:8008/readiness
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: patroni
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-nft'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.183:54320
+                    - 172.30.55.183:54321
+                    - 172.30.55.183:54322
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: nft
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+      - name: blackbox.yml
+        mode: "0600"
+        content: |
+          modules:
+            tcp_connect:
+              prober: tcp
+              timeout: 5s
+            http_2xx:
+              prober: http
+              timeout: 5s
+              http:
+                method: GET
+                preferred_ip_protocol: ip4
+                fail_if_not_ssl: false
+            tls_connect:
+              prober: tcp
+              timeout: 5s
+              tcp:
+                tls: true
+      - name: stanza.env
+        mode: "0600"
+        content: |
+          STANZA=incident-response-management
+          BACKUP_REPOS=1
+      - name: vmagent.env
+        mode: "0600"
+        content: |
+          SCRAPE_CONFIG=/db/configs/scrape_configs.yaml
+          REMOTE_WRITE_URL=https://metrics.internal.thr3.db.sotoon.ir/api/v1/write
+          REMOTE_WRITE_USERNAME=sdb-pg-writer
+          REMOTE_WRITE_PASSWORD=dIa4B2aGTz2gm9FGewfaKe12REV6YP
+      - name: pgextwlist/pg_repack/after-create.sql
+        mode: "0600"
+        content: |
+          -- pg_repack after-create SQL script
+          -- Generated for cluster: incident-response-management
+
+          -- Grant necessary permissions for pg_repack
+          GRANT ALL ON SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.primary_keys to sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.tables to sdb_admin WITH GRANT OPTION;
+      - name: pgextwlist/postgres_fdw/after-create.sql
+        mode: "0600"
+        content: |-
+          -- postgres_fdw after-create SQL script
+          -- Grant necessary permissions for postgres_fdw
+          GRANT USAGE ON FOREIGN DATA WRAPPER postgres_fdw TO sdb_admin WITH GRANT OPTION;
+      - name: docker-compose.env
+        mode: "0600"
+        content: |
+          SHM_SIZE=613
+      - name: fluentbit/fluentbit.conf
+        mode: "0400"
+        content: "[SERVICE]\n    flush                      15\n    log_level                  warning\n
+          \   parsers_file               /etc/fluent-bit/parsers.conf\n    storage.path
+          \              /var/lib/fluent-bit/storage/sdb-pg-incident-response-management-0\n
+          \   storage.max_chunks_up      20\n\n    # Scheduler settings for handling retry
+          logic.\n    scheduler.cap              10\n    scheduler.base             10\n
+          \   \n[INPUT]\n    name                       tail\n    path                       /var/lib/docker/containers/*/*.log,
+          /db/patroni/logs/*.log\n    parser                     docker\n    tag                        internal\n
+          \   storage.type               filesystem\n    skip_long_lines            on\n
+          \   \n[FILTER]\n    name                       record_modifier\n    match                      internal\n
+          \   record                     sdb_service postgresql    \n    record                     cluster
+          incident-response-management\n    record                     instance incident-response-management-0\n
+          \   record                     instance_id ff274c78-9559-4439-a88d-68f35a9949d8\n
+          \   record                     workspace_id fee4bbf5-342d-4243-b4aa-f0bee508c39a\n
+          \   record                     workspace_name postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a\n\n#
+          Output 1: Local logging endpoint.\n[OUTPUT]\n    name                       http\n
+          \   match                      internal\n    host                       logging.internal.thr3.db.sotoon.ir\n
+          \   port                       443\n    tls                        true\n    uri
+          \                       /sdb-pg\n    tls.verify                 on\n    http_user
+          \                 internal-logging-user\n    http_passwd                gsRe2msbdZFQfdx331fCw2qQp\n
+          \   format                     json_lines\n    storage.total_limit_size   20MB\n
+          \   \n    # Retry settings\n    retry_limit                180\n    \n    # Connection
+          settings\n    net.keepalive              on\n    net.keepalive_idle_timeout 60\n
+          \   net.connect_timeout        10\n\n\n"
+      - name: fluentbit/fluentbit.env
+        mode: "0400"
+        content: enable=false
+      - name: migration.env
+        mode: "0600"
+        content: |
+          MIGRATION_ENABLED=false
+          DATABASE_URI=postgres://postgres:lPLSUiIxir0M4-3Wggr4NAkxD0gPX7Kv@172.30.55.183:5432/postgres
+          ETCD_KEY=/migration/fee4bbf5-342d-4243-b4aa-f0bee508c39a/incident-response-management-8896fa4f-4c90-43cd-9868-e62159026026
+          ETCD_ADDRESS=https://internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+          ETCDCTL_USER=incident-response-management-8896fa4f-4c90-43cd-9868-e62159026026:ZTAHyxMeLr3efJaoWfFPd6V5st3dgaXs
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-11-14T08:12:52Z"
+    labels:
+      postgresql.db.sotoon.ir/cluster: incident-response-management
+      postgresql.db.sotoon.ir/component: postgresql
+      postgresql.db.sotoon.ir/service: postgresql
+    name: incident-response-management-0
+    namespace: postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+    ownerReferences:
+    - apiVersion: postgresql.db.sotoon.ir/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: PostgresqlInstance
+      name: incident-response-management-0
+      uid: ff274c78-9559-4439-a88d-68f35a9949d8
+    resourceVersion: "171487233"
+    uid: 7529b572-6019-40a2-9317-af6788a2671f
+- apiVersion: v1
+  data:
+    configuration: |
+      files:
+      - name: nft.env
+        mode: "0600"
+        content: |
+          HOST_IP=172.30.55.230
+          READONLY_CHECK_ENABLED=true
+          # Storage thresholds for automatic read-only mode
+          READONLY_THRESHOLD_PERCENT=99
+          NORMAL_THRESHOLD_PERCENT=98
+          READONLY_THRESHOLD_FREE_MB=512
+          NORMAL_THRESHOLD_FREE_MB=1024
+          MONITOR_FS=/
+      - name: nft-hotreload.env
+        mode: "0600"
+        content: |
+          EXCLUDE_PRIMARY_FROM_READER_ENDPOINT=false
+      - name: patroni.yaml
+        mode: "0600"
+        content: "namespace: \"fee4bbf5-342d-4243-b4aa-f0bee508c39a\"\nscope: \"keycloak-ccf3dfc7-f75c-4fef-b863-19990315d1da\"\nname:
+          \"keycloak-0\"\nlog:\n  type: \"json\"\n  level: 20\n  file_num: 3\n  file_size:
+          10485760 # 10MB. Should be in bytes.\n  dir: \"/db/patroni/logs\"\netcd3:\n  hosts:
+          \"internal.thr3.etcd.postgresql.db.sotoon.ir:2381\"\n  use_proxies: true\n  protocol:
+          \"https\"\n  username: \"keycloak-ccf3dfc7-f75c-4fef-b863-19990315d1da\"\n  password:
+          \"tIw0Kmn0rD9OiQYcpKe06wWhvd5eeh6h\"\nbootstrap:\n  initdb:\n    - encoding: \"UTF8\"\n
+          \   - locale: \"en_US.UTF-8\"\n  dcs:  \n    loop_wait: 10\n    ttl: 30\n    retry_timeout:
+          10\n    max_timeline_history: 2 # 2 is enough here, 100 may be good for debugging
+          purposes\n    primary_start_timeout: 300\n    primary_stop_timeout: 300\n    synchronous_mode:
+          true\n    # patroni will automatically reduce the below config to the number of
+          nodes available\n    # this way, we won't have to reload config for adding/deleting
+          nodes\n    synchronous_node_count: 999\n    failsafe_mode: true\n    ignore_slots:\n
+          \     - type: logical\n    postgresql:\n      use_pg_rewind: true\n      parameters:\n
+          \       archive_command: \"pgbackrest --stanza keycloak archive-push %p\"\n        archive_mode:
+          \"on\"\n        archive_timeout: \"900\"\n        effective_cache_size: \"1229MB\"\n
+          \       effective_io_concurrency: \"4\"\n        extwlist.custom_path: \"/db/configs/pgextwlist\"\n
+          \       local_preload_libraries: \"pgextwlist\"\n        maintenance_work_mem:
+          \"102MB\"\n        max_connections: \"100\"\n        max_parallel_maintenance_workers:
+          \"1\"\n        max_parallel_workers: \"1\"\n        max_parallel_workers_per_gather:
+          \"1\"\n        max_wal_size: \"1GB\"\n        max_worker_processes: \"4\"\n        min_wal_size:
+          \"256MB\"\n        random_page_cost: \"2.0\"\n        restore_command: \"pgbackrest
+          --stanza keycloak --repo 1 archive-get %f %p\"\n        shared_buffers: \"410MB\"\n
+          \       shared_preload_libraries: \"pg_stat_statements,timescaledb,pgaudit\"\n
+          \       synchronous_commit: \"remote_apply\"\n        unix_socket_directories:
+          \"/db/patroni/pg.sock.d\"\n        wal_compression: \"zstd\"\n        wal_keep_size:
+          \"1GB\"\n        wal_level: \"replica\"\n        work_mem: \"4MB\"\n      pg_hba:\n
+          \       - local postgres postgres trust\n        - local replication replication
+          trust\n        - local replication rewind trust\n        - host all all 0.0.0.0/0
+          scram-sha-256\n        - host replication replication 0.0.0.0/0 scram-sha-256\n
+          \       - host replication rewind 0.0.0.0/0 scram-sha-256\n        - host replication
+          sdb_admin 0.0.0.0/0 scram-sha-256\n  post_bootstrap: /db/configs/post_bootstrap.sh\npostgresql:\n
+          \ # Used by Patroni once this is (or becomes) a normal, non-remote-sourced cluster:
+          promoted\n  # standby clusters, or any cluster that was never a standby cluster.
+          Uses this cluster's OWN\n  # stanza/repos. Does NOT apply while bootstrap.dcs.standby_cluster
+          is still present/active --\n  # see standby_cluster.create_replica_methods above
+          for that case.\n  create_replica_methods:\n    - basebackup\n    - pgbackrest_keycloak_repo1\n\n
+          \ # Method config sections below cover BOTH this list and standby_cluster.create_replica_methods\n
+          \ # above -- Patroni resolves a method's command/params from here regardless of
+          which list\n  # referenced its name, so pgbackrest_parent_<parentStanza>_repoN
+          must be defined here too\n  # even though it never appears in create_replica_methods
+          above.\n  basebackup:\n    checkpoint: fast\n  pgbackrest_keycloak_repo1:\n    command:
+          pgbackrest --stanza=keycloak --repo 1 --delta restore\n    keep_data: true\n    no_leader:
+          1\n    no_params: true\n  authentication:\n    superuser:\n      username: \"postgres\"\n
+          \     password: \"GPdrzXxV_4fRDPaC6OJ_XjsQRDJZWRvX\"\n    replication:\n      username:
+          \"replication\"\n      password: \"oqxh6DL8K02i7NgIG5LPoRCeO0JFe1X_\"\n    rewind:\n
+          \     username: \"rewind\"\n      password: \"kh8fifJ2Kao7uav1gJcq_uUo8CBTg4kt\"\n
+          \ connect_address: \"172.30.55.230:5432\"\n  listen: \"*:5432\"\n  data_dir: \"/db/data/pg\"\n
+          \ bin_dir: \"/usr/lib/postgresql/18/bin\"\n  use_unix_socket: true\n  use_unix_socket_repl:
+          true\n  pgpass: \"/db/patroni/.pgpass\"\nrestapi:\n  connect_address: \"172.30.55.230:8008\"\n
+          \ listen: \"*:8008\"\n  authentication:\n    username: \"patroni\"\n    password:
+          \"oxqvlsckJNtRJo_9VJ7W-zTL8mAx1dF6\"\ntags:\n  clonefrom: true\n"
+      - name: pgbackrest.conf
+        mode: "0600"
+        content: |
+          [global]
+          repo1-type=s3
+          repo1-s3-endpoint=https://s3.thr3.sotoon.ir
+          repo1-s3-uri-style=path
+          repo1-s3-key=35505e44d6c6972827ec74a628e3e577a9a13651
+          repo1-s3-key-secret=a9a146030df22209bfaa4f10828a3a3a57b268677b2f364111eb1ebc3275ea44d4453f5ae0bbb88a
+          repo1-s3-bucket=sdb-pg-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+          repo1-path=/keycloak-ccf3dfc7-f75c-4fef-b863-19990315d1da-enc
+          repo1-retention-full=3
+          repo1-retention-full-type=time
+          repo1-s3-region=eu-west-1
+          repo1-cipher-type=aes-256-cbc
+          repo1-cipher-pass=zZ6TZ-TBG48e_KSt5iqJKqcXW0-qu3GR
+
+          process-max=2
+          log-level-console=info
+          start-fast=y
+          stop-auto=y
+          lock-path=/tmp/
+
+          compress-type=none
+          compress-level=0
+          [global:archive-push]
+          process-max=1
+
+          [global:archive-get]
+          process-max=1
+          archive-get-queue-max=1024MB
+
+          [keycloak]
+          pg1-path=/db/data/pg
+          pg1-user=postgres
+          pg1-socket-path=/db/patroni/pg.sock.d
+      - name: post_bootstrap.sh
+        mode: "0700"
+        content: "#!/bin/bash\n\npsql -h /db/patroni/pg.sock.d <<'EOF'\nDO $$\nBEGIN\n    CREATE
+          ROLE sdb_admin WITH ENCRYPTED PASSWORD 'q3riNV-6eDbN2Njb4BcF-ci1kDNbefKW' CREATEDB
+          CREATEROLE LOGIN REPLICATION;\n    ALTER ROLE sdb_admin SET extwlist.extensions
+          = \n      'adminpack, amcheck, autoinc,\n      bloom, btree_gin, btree_gist,\n
+          \     citext, cube,\n      dblink, dict_int, dict_xsyn,\n      earthdistance,\n
+          \     file_fdw, fuzzystrmatch,\n      hstore,\n      insert_username, intagg,
+          intarray, isn,\n      jalali_utils,\n      lo, ltree,\n      moddatetime,\n      pageinspect,
+          pg_buffercache, pg_freespacemap, pg_prewarm,\n      pg_repack, pg_stat_statements,
+          pg_trgm, pg_visibility, pgcrypto,\n      pgrowlocks, pgstattuple, plpgsql,\n      pgaudit,\n
+          \     postgis, postgis_raster, postgis_sfcgal, postgis_topology,\n      postgres_fdw,\n
+          \     refint,\n      seg, sslinfo,\n      tablefunc, tcn, timescaledb, timescaledb_toolkit,
+          tsm_system_rows, tsm_system_time,\n      unaccent, uuid-ossp,\n      vector,\n
+          \     xml2';\n    CREATE ROLE sdb_monitoring WITH ENCRYPTED PASSWORD 'uSSUGGYAKDAKjh8Z6xGf6YbJ66XsqjW5'
+          LOGIN;\n    GRANT pg_monitor TO sdb_monitoring;\n    GRANT ALL PRIVILEGES ON SCHEMA
+          public TO sdb_admin WITH GRANT OPTION;\n    \n    GRANT pg_monitor, pg_create_subscription
+          TO sdb_admin WITH ADMIN OPTION;\n    \nEND;\n$$;\nEOF"
+      - name: post_pitr.sh
+        mode: "0700"
+        content: |-
+          #!/bin/bash
+          set -e
+
+          echo "Running post-PITR bootstrap tasks..."
+
+          # Wait for PostgreSQL to be ready
+          until pg_isready -h /db/patroni/pg.sock.d -U postgres; do
+            echo "Waiting for PostgreSQL to be ready..."
+            sleep 2
+          done
+
+          echo "PITR restore completed successfully"
+      - name: postgres_exporter.env
+        mode: "0600"
+        content: |
+          DATA_SOURCE_URI=127.0.0.1:5432/postgres?sslmode=disable
+          # TODO change the user to non Superuser
+          DATA_SOURCE_USER='postgres'
+          DATA_SOURCE_PASS='GPdrzXxV_4fRDPaC6OJ_XjsQRDJZWRvX'
+      - name: scrape_configs.yaml
+        mode: "0600"
+        content: |
+          global:
+            external_labels:
+              workspace_name: "postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              workspace_id: "fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              subnet: "tools"
+              cluster: "keycloak"
+              instance: "keycloak-0"
+              instance_id: "a038d3b9-dade-4f02-b46b-7f62b580be76"
+              sdb_service: "postgresql"
+              sdb_component: "patroni"
+          scrape_configs:
+            - job_name: node-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9100
+            - job_name: postgres-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9187
+            - job_name: pgbackrest-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9854
+            - job_name: patroni
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8008
+            - job_name: configuration-manager
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8081
+            - job_name: agent
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8091
+            - job_name: migration
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9102
+            - job_name: blackbox-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9115
+            - job_name: 'blackbox-probe-loadbalancer'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.40:5432
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: loadbalancer
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-s3'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - https://s3.thr3.sotoon.ir
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: s3
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-privateendpoint'
+              metrics_path: /probe
+              params:
+                module: [tls_connect]
+              static_configs:
+                - targets:
+                    - api.internal.thr3.db.sotoon.ir:443
+                  labels:
+                    endpoint: controller
+                - targets:
+                    - internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+                  labels:
+                    endpoint: etcd
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: privateendpoint
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-patroni'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - http://127.0.0.1:8008/liveness
+                    - http://127.0.0.1:8008/readiness
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: patroni
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-nft'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.230:54320
+                    - 172.30.55.230:54321
+                    - 172.30.55.230:54322
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: nft
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+      - name: blackbox.yml
+        mode: "0600"
+        content: |
+          modules:
+            tcp_connect:
+              prober: tcp
+              timeout: 5s
+            http_2xx:
+              prober: http
+              timeout: 5s
+              http:
+                method: GET
+                preferred_ip_protocol: ip4
+                fail_if_not_ssl: false
+            tls_connect:
+              prober: tcp
+              timeout: 5s
+              tcp:
+                tls: true
+      - name: stanza.env
+        mode: "0600"
+        content: |
+          STANZA=keycloak
+          BACKUP_REPOS=1
+      - name: vmagent.env
+        mode: "0600"
+        content: |
+          SCRAPE_CONFIG=/db/configs/scrape_configs.yaml
+          REMOTE_WRITE_URL=https://metrics.internal.thr3.db.sotoon.ir/api/v1/write
+          REMOTE_WRITE_USERNAME=sdb-pg-writer
+          REMOTE_WRITE_PASSWORD=dIa4B2aGTz2gm9FGewfaKe12REV6YP
+      - name: pgextwlist/pg_repack/after-create.sql
+        mode: "0600"
+        content: |
+          -- pg_repack after-create SQL script
+          -- Generated for cluster: keycloak
+
+          -- Grant necessary permissions for pg_repack
+          GRANT ALL ON SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.primary_keys to sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.tables to sdb_admin WITH GRANT OPTION;
+      - name: pgextwlist/postgres_fdw/after-create.sql
+        mode: "0600"
+        content: |-
+          -- postgres_fdw after-create SQL script
+          -- Grant necessary permissions for postgres_fdw
+          GRANT USAGE ON FOREIGN DATA WRAPPER postgres_fdw TO sdb_admin WITH GRANT OPTION;
+      - name: docker-compose.env
+        mode: "0600"
+        content: |
+          SHM_SIZE=613
+      - name: fluentbit/fluentbit.conf
+        mode: "0400"
+        content: "[SERVICE]\n    flush                      15\n    log_level                  warning\n
+          \   parsers_file               /etc/fluent-bit/parsers.conf\n    storage.path
+          \              /var/lib/fluent-bit/storage/sdb-pg-keycloak-0\n    storage.max_chunks_up
+          \     20\n\n    # Scheduler settings for handling retry logic.\n    scheduler.cap
+          \             10\n    scheduler.base             10\n    \n[INPUT]\n    name                       tail\n
+          \   path                       /var/lib/docker/containers/*/*.log, /db/patroni/logs/*.log\n
+          \   parser                     docker\n    tag                        internal\n
+          \   storage.type               filesystem\n    skip_long_lines            on\n
+          \   \n[FILTER]\n    name                       record_modifier\n    match                      internal\n
+          \   record                     sdb_service postgresql    \n    record                     cluster
+          keycloak\n    record                     instance keycloak-0\n    record                     instance_id
+          a038d3b9-dade-4f02-b46b-7f62b580be76\n    record                     workspace_id
+          fee4bbf5-342d-4243-b4aa-f0bee508c39a\n    record                     workspace_name
+          postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a\n\n# Output 1: Local logging endpoint.\n[OUTPUT]\n
+          \   name                       http\n    match                      internal\n
+          \   host                       logging.internal.thr3.db.sotoon.ir\n    port                       443\n
+          \   tls                        true\n    uri                        /sdb-pg\n
+          \   tls.verify                 on\n    http_user                  internal-logging-user\n
+          \   http_passwd                gsRe2msbdZFQfdx331fCw2qQp\n    format                     json_lines\n
+          \   storage.total_limit_size   20MB\n    \n    # Retry settings\n    retry_limit
+          \               180\n    \n    # Connection settings\n    net.keepalive              on\n
+          \   net.keepalive_idle_timeout 60\n    net.connect_timeout        10\n\n\n"
+      - name: fluentbit/fluentbit.env
+        mode: "0400"
+        content: enable=false
+      - name: migration.env
+        mode: "0600"
+        content: |
+          MIGRATION_ENABLED=false
+          DATABASE_URI=postgres://postgres:GPdrzXxV_4fRDPaC6OJ_XjsQRDJZWRvX@172.30.55.230:5432/postgres
+          ETCD_KEY=/migration/fee4bbf5-342d-4243-b4aa-f0bee508c39a/keycloak-ccf3dfc7-f75c-4fef-b863-19990315d1da
+          ETCD_ADDRESS=https://internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+          ETCDCTL_USER=keycloak-ccf3dfc7-f75c-4fef-b863-19990315d1da:tIw0Kmn0rD9OiQYcpKe06wWhvd5eeh6h
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-11-03T11:26:05Z"
+    labels:
+      postgresql.db.sotoon.ir/cluster: keycloak
+      postgresql.db.sotoon.ir/component: postgresql
+      postgresql.db.sotoon.ir/service: postgresql
+    name: keycloak-0
+    namespace: postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+    ownerReferences:
+    - apiVersion: postgresql.db.sotoon.ir/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: PostgresqlInstance
+      name: keycloak-0
+      uid: a038d3b9-dade-4f02-b46b-7f62b580be76
+    resourceVersion: "171487205"
+    uid: f769d6ec-8e97-44b3-a097-dc587ad64e59
+- apiVersion: v1
+  data:
+    ca.crt: |
+      -----BEGIN CERTIFICATE-----
+      MIIC6jCCAdKgAwIBAgIBADANBgkqhkiG9w0BAQsFADAVMRMwEQYDVQQDEwprdWJl
+      cm5ldGVzMB4XDTI2MDIxODE1MTEwMloXDTM2MDIxNjE1MTYwMlowFTETMBEGA1UE
+      AxMKa3ViZXJuZXRlczCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANk4
+      H/+VypO7D5ixRwTUc5W5+ZaoWYTIpD4X3+wmfNg8jGNFIufufhevzsvmdQsx4rDu
+      dnl8B7z1SXTZybfjnG4XvwjNvIzRxcQSoTtiXjkbjaF9KIiWxA1RhTFoVyKzGnhK
+      X906YszbKH/ihDk4ukHcIEcK8jfj/Tx1Ujhyf+0IKapwFLOAFb1a2/nzbQ9NqRS+
+      dwDXlzInuLDT6+1hZzF4btm6CQCJpkOoQQkQ+173K6Kbf2l0npCf6/hzZmuP/rh1
+      uf0Rpr5kXRusYT3/eFA5VFpngLyiHeDRPNCt6pAnjueULdbC2+pmlf8306GwqjHB
+      BCKh3t7zqwFMIc/CuGkCAwEAAaNFMEMwDgYDVR0PAQH/BAQDAgKkMBIGA1UdEwEB
+      /wQIMAYBAf8CAQAwHQYDVR0OBBYEFEwjiBMXtqym2q54QuEWEFDUJEV0MA0GCSqG
+      SIb3DQEBCwUAA4IBAQC5asdloHkiI9bE7lc8fm6Xsff1G+kuQlhW+5ytjaYK8dlT
+      ciqMbIxzgaWWRuQn6oE5XDeqImCyxlux37+INQPdpMeNpVA9oAykER3cjenwreM4
+      996WJ9idLRHBJMfls6xvCHrBxlZX1dt1XLSiBb6c0WT0lzYXK596aNgqW+aJ10w8
+      iLfvR87ezdABHuhXOI348s1350C/u/DIQh0yR+vODpwmNR6ce9SIjBFdRMwSl3pg
+      eVP+isYK1z9IIB8z52Arp+4+qH+fWegi7TjLz+5l8jDNH13R+Cn2Yn7dueL0r1xq
+      jHAsdH54pcHqQJoTjh87ZgjClPGIwq2enAa/bszy
+      -----END CERTIFICATE-----
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubernetes.io/description: Contains a CA bundle that can be used to verify the
+        kube-apiserver when using internal endpoints such as the internal service
+        IP or kubernetes.default.svc. No other usage is guaranteed across distributions
+        of Kubernetes clusters.
+    creationTimestamp: "2026-09-08T16:54:40Z"
+    name: kube-root-ca.crt
+    namespace: postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+    resourceVersion: "113288556"
+    uid: cef3dd82-9b48-48aa-a895-0967340e778e
+- apiVersion: v1
+  data:
+    configuration: |
+      files:
+      - name: nft.env
+        mode: "0600"
+        content: |
+          HOST_IP=172.30.55.101
+          READONLY_CHECK_ENABLED=true
+          # Storage thresholds for automatic read-only mode
+          READONLY_THRESHOLD_PERCENT=99
+          NORMAL_THRESHOLD_PERCENT=98
+          READONLY_THRESHOLD_FREE_MB=512
+          NORMAL_THRESHOLD_FREE_MB=1024
+          MONITOR_FS=/
+      - name: nft-hotreload.env
+        mode: "0600"
+        content: |
+          EXCLUDE_PRIMARY_FROM_READER_ENDPOINT=false
+      - name: patroni.yaml
+        mode: "0600"
+        content: "namespace: \"fee4bbf5-342d-4243-b4aa-f0bee508c39a\"\nscope: \"nexus-81f70d76-e594-4f68-ac6e-0a60f1d8cd63\"\nname:
+          \"nexus-0\"\nlog:\n  type: \"json\"\n  level: 20\n  file_num: 3\n  file_size:
+          10485760 # 10MB. Should be in bytes.\n  dir: \"/db/patroni/logs\"\netcd3:\n  hosts:
+          \"internal.thr3.etcd.postgresql.db.sotoon.ir:2381\"\n  use_proxies: true\n  protocol:
+          \"https\"\n  username: \"nexus-81f70d76-e594-4f68-ac6e-0a60f1d8cd63\"\n  password:
+          \"mqAw4h8CRdK7zctktqmir-7oms5Nic0l\"\nbootstrap:\n  initdb:\n    - encoding: \"UTF8\"\n
+          \   - locale: \"en_US.UTF-8\"\n  dcs:  \n    loop_wait: 10\n    ttl: 30\n    retry_timeout:
+          10\n    max_timeline_history: 2 # 2 is enough here, 100 may be good for debugging
+          purposes\n    primary_start_timeout: 300\n    primary_stop_timeout: 300\n    synchronous_mode:
+          true\n    # patroni will automatically reduce the below config to the number of
+          nodes available\n    # this way, we won't have to reload config for adding/deleting
+          nodes\n    synchronous_node_count: 999\n    failsafe_mode: true\n    ignore_slots:\n
+          \     - type: logical\n    postgresql:\n      use_pg_rewind: true\n      parameters:\n
+          \       archive_command: \"pgbackrest --stanza nexus archive-push %p\"\n        archive_mode:
+          \"on\"\n        archive_timeout: \"900\"\n        effective_cache_size: \"1229MB\"\n
+          \       effective_io_concurrency: \"4\"\n        extwlist.custom_path: \"/db/configs/pgextwlist\"\n
+          \       local_preload_libraries: \"pgextwlist\"\n        maintenance_work_mem:
+          \"102MB\"\n        max_connections: \"100\"\n        max_parallel_maintenance_workers:
+          \"1\"\n        max_parallel_workers: \"1\"\n        max_parallel_workers_per_gather:
+          \"1\"\n        max_wal_size: \"1GB\"\n        max_worker_processes: \"4\"\n        min_wal_size:
+          \"256MB\"\n        random_page_cost: \"2.0\"\n        restore_command: \"pgbackrest
+          --stanza nexus --repo 1 archive-get %f %p\"\n        shared_buffers: \"410MB\"\n
+          \       shared_preload_libraries: \"pg_stat_statements,timescaledb,pgaudit\"\n
+          \       synchronous_commit: \"remote_apply\"\n        unix_socket_directories:
+          \"/db/patroni/pg.sock.d\"\n        wal_compression: \"zstd\"\n        wal_keep_size:
+          \"1GB\"\n        wal_level: \"replica\"\n        work_mem: \"4MB\"\n      pg_hba:\n
+          \       - local postgres postgres trust\n        - local replication replication
+          trust\n        - local replication rewind trust\n        - host all all 0.0.0.0/0
+          scram-sha-256\n        - host replication replication 0.0.0.0/0 scram-sha-256\n
+          \       - host replication rewind 0.0.0.0/0 scram-sha-256\n        - host replication
+          sdb_admin 0.0.0.0/0 scram-sha-256\n  post_bootstrap: /db/configs/post_bootstrap.sh\npostgresql:\n
+          \ # Used by Patroni once this is (or becomes) a normal, non-remote-sourced cluster:
+          promoted\n  # standby clusters, or any cluster that was never a standby cluster.
+          Uses this cluster's OWN\n  # stanza/repos. Does NOT apply while bootstrap.dcs.standby_cluster
+          is still present/active --\n  # see standby_cluster.create_replica_methods above
+          for that case.\n  create_replica_methods:\n    - basebackup\n    - pgbackrest_nexus_repo1\n\n
+          \ # Method config sections below cover BOTH this list and standby_cluster.create_replica_methods\n
+          \ # above -- Patroni resolves a method's command/params from here regardless of
+          which list\n  # referenced its name, so pgbackrest_parent_<parentStanza>_repoN
+          must be defined here too\n  # even though it never appears in create_replica_methods
+          above.\n  basebackup:\n    checkpoint: fast\n  pgbackrest_nexus_repo1:\n    command:
+          pgbackrest --stanza=nexus --repo 1 --delta restore\n    keep_data: true\n    no_leader:
+          1\n    no_params: true\n  authentication:\n    superuser:\n      username: \"postgres\"\n
+          \     password: \"GrcfUHPZK2R05PHb2cVCXg-X0g3-Ds2J\"\n    replication:\n      username:
+          \"replication\"\n      password: \"UOyRADcOc-uJt5hSM8R_OFLHGWwpKEOm\"\n    rewind:\n
+          \     username: \"rewind\"\n      password: \"NvsuMhdaAj9Nqz-OZjMsqq-PlB5wGlt_\"\n
+          \ connect_address: \"172.30.55.101:5432\"\n  listen: \"*:5432\"\n  data_dir: \"/db/data/pg\"\n
+          \ bin_dir: \"/usr/lib/postgresql/18/bin\"\n  use_unix_socket: true\n  use_unix_socket_repl:
+          true\n  pgpass: \"/db/patroni/.pgpass\"\nrestapi:\n  connect_address: \"172.30.55.101:8008\"\n
+          \ listen: \"*:8008\"\n  authentication:\n    username: \"patroni\"\n    password:
+          \"i7HiiikxHNhmpwz5amRRZ57nw08KqdJm\"\ntags:\n  clonefrom: true\n"
+      - name: pgbackrest.conf
+        mode: "0600"
+        content: |
+          [global]
+          repo1-type=s3
+          repo1-s3-endpoint=https://s3.thr3.sotoon.ir
+          repo1-s3-uri-style=path
+          repo1-s3-key=35505e44d6c6972827ec74a628e3e577a9a13651
+          repo1-s3-key-secret=a9a146030df22209bfaa4f10828a3a3a57b268677b2f364111eb1ebc3275ea44d4453f5ae0bbb88a
+          repo1-s3-bucket=sdb-pg-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+          repo1-path=/nexus-81f70d76-e594-4f68-ac6e-0a60f1d8cd63-enc
+          repo1-retention-full=3
+          repo1-retention-full-type=time
+          repo1-s3-region=eu-west-1
+          repo1-cipher-type=aes-256-cbc
+          repo1-cipher-pass=yqkhu5E_iH_BEaF_Gscpw53MU8UrP99S
+
+          process-max=2
+          log-level-console=info
+          start-fast=y
+          stop-auto=y
+          lock-path=/tmp/
+
+          compress-type=none
+          compress-level=0
+          [global:archive-push]
+          process-max=1
+
+          [global:archive-get]
+          process-max=1
+          archive-get-queue-max=1024MB
+
+          [nexus]
+          pg1-path=/db/data/pg
+          pg1-user=postgres
+          pg1-socket-path=/db/patroni/pg.sock.d
+      - name: post_bootstrap.sh
+        mode: "0700"
+        content: "#!/bin/bash\n\npsql -h /db/patroni/pg.sock.d <<'EOF'\nDO $$\nBEGIN\n    CREATE
+          ROLE sdb_admin WITH ENCRYPTED PASSWORD 'oGycf3i1VcpdPYI3xrWSN5bFqpN73p4A' CREATEDB
+          CREATEROLE LOGIN REPLICATION;\n    ALTER ROLE sdb_admin SET extwlist.extensions
+          = \n      'adminpack, amcheck, autoinc,\n      bloom, btree_gin, btree_gist,\n
+          \     citext, cube,\n      dblink, dict_int, dict_xsyn,\n      earthdistance,\n
+          \     file_fdw, fuzzystrmatch,\n      hstore,\n      insert_username, intagg,
+          intarray, isn,\n      jalali_utils,\n      lo, ltree,\n      moddatetime,\n      pageinspect,
+          pg_buffercache, pg_freespacemap, pg_prewarm,\n      pg_repack, pg_stat_statements,
+          pg_trgm, pg_visibility, pgcrypto,\n      pgrowlocks, pgstattuple, plpgsql,\n      pgaudit,\n
+          \     postgis, postgis_raster, postgis_sfcgal, postgis_topology,\n      postgres_fdw,\n
+          \     refint,\n      seg, sslinfo,\n      tablefunc, tcn, timescaledb, timescaledb_toolkit,
+          tsm_system_rows, tsm_system_time,\n      unaccent, uuid-ossp,\n      vector,\n
+          \     xml2';\n    CREATE ROLE sdb_monitoring WITH ENCRYPTED PASSWORD '7Q38yFI5PBkm7oNUFDs21Ni8VG7Wn7vA'
+          LOGIN;\n    GRANT pg_monitor TO sdb_monitoring;\n    GRANT ALL PRIVILEGES ON SCHEMA
+          public TO sdb_admin WITH GRANT OPTION;\n    \n    GRANT pg_monitor, pg_create_subscription
+          TO sdb_admin WITH ADMIN OPTION;\n    \nEND;\n$$;\nEOF"
+      - name: post_pitr.sh
+        mode: "0700"
+        content: |-
+          #!/bin/bash
+          set -e
+
+          echo "Running post-PITR bootstrap tasks..."
+
+          # Wait for PostgreSQL to be ready
+          until pg_isready -h /db/patroni/pg.sock.d -U postgres; do
+            echo "Waiting for PostgreSQL to be ready..."
+            sleep 2
+          done
+
+          echo "PITR restore completed successfully"
+      - name: postgres_exporter.env
+        mode: "0600"
+        content: |
+          DATA_SOURCE_URI=127.0.0.1:5432/postgres?sslmode=disable
+          # TODO change the user to non Superuser
+          DATA_SOURCE_USER='postgres'
+          DATA_SOURCE_PASS='GrcfUHPZK2R05PHb2cVCXg-X0g3-Ds2J'
+      - name: scrape_configs.yaml
+        mode: "0600"
+        content: |
+          global:
+            external_labels:
+              workspace_name: "postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              workspace_id: "fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              subnet: "tools"
+              cluster: "nexus"
+              instance: "nexus-0"
+              instance_id: "ac3a871c-2c7e-44b3-92ac-9daa4a1b1734"
+              sdb_service: "postgresql"
+              sdb_component: "patroni"
+          scrape_configs:
+            - job_name: node-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9100
+            - job_name: postgres-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9187
+            - job_name: pgbackrest-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9854
+            - job_name: patroni
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8008
+            - job_name: configuration-manager
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8081
+            - job_name: agent
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8091
+            - job_name: migration
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9102
+            - job_name: blackbox-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9115
+            - job_name: 'blackbox-probe-loadbalancer'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.111:5432
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: loadbalancer
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-s3'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - https://s3.thr3.sotoon.ir
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: s3
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-privateendpoint'
+              metrics_path: /probe
+              params:
+                module: [tls_connect]
+              static_configs:
+                - targets:
+                    - api.internal.thr3.db.sotoon.ir:443
+                  labels:
+                    endpoint: controller
+                - targets:
+                    - internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+                  labels:
+                    endpoint: etcd
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: privateendpoint
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-patroni'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - http://127.0.0.1:8008/liveness
+                    - http://127.0.0.1:8008/readiness
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: patroni
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-nft'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.101:54320
+                    - 172.30.55.101:54321
+                    - 172.30.55.101:54322
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: nft
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+      - name: blackbox.yml
+        mode: "0600"
+        content: |
+          modules:
+            tcp_connect:
+              prober: tcp
+              timeout: 5s
+            http_2xx:
+              prober: http
+              timeout: 5s
+              http:
+                method: GET
+                preferred_ip_protocol: ip4
+                fail_if_not_ssl: false
+            tls_connect:
+              prober: tcp
+              timeout: 5s
+              tcp:
+                tls: true
+      - name: stanza.env
+        mode: "0600"
+        content: |
+          STANZA=nexus
+          BACKUP_REPOS=1
+      - name: vmagent.env
+        mode: "0600"
+        content: |
+          SCRAPE_CONFIG=/db/configs/scrape_configs.yaml
+          REMOTE_WRITE_URL=https://metrics.internal.thr3.db.sotoon.ir/api/v1/write
+          REMOTE_WRITE_USERNAME=sdb-pg-writer
+          REMOTE_WRITE_PASSWORD=dIa4B2aGTz2gm9FGewfaKe12REV6YP
+      - name: pgextwlist/pg_repack/after-create.sql
+        mode: "0600"
+        content: |
+          -- pg_repack after-create SQL script
+          -- Generated for cluster: nexus
+
+          -- Grant necessary permissions for pg_repack
+          GRANT ALL ON SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.primary_keys to sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.tables to sdb_admin WITH GRANT OPTION;
+      - name: pgextwlist/postgres_fdw/after-create.sql
+        mode: "0600"
+        content: |-
+          -- postgres_fdw after-create SQL script
+          -- Grant necessary permissions for postgres_fdw
+          GRANT USAGE ON FOREIGN DATA WRAPPER postgres_fdw TO sdb_admin WITH GRANT OPTION;
+      - name: docker-compose.env
+        mode: "0600"
+        content: |
+          SHM_SIZE=613
+      - name: fluentbit/fluentbit.conf
+        mode: "0400"
+        content: "[SERVICE]\n    flush                      15\n    log_level                  warning\n
+          \   parsers_file               /etc/fluent-bit/parsers.conf\n    storage.path
+          \              /var/lib/fluent-bit/storage/sdb-pg-nexus-0\n    storage.max_chunks_up
+          \     20\n\n    # Scheduler settings for handling retry logic.\n    scheduler.cap
+          \             10\n    scheduler.base             10\n    \n[INPUT]\n    name                       tail\n
+          \   path                       /var/lib/docker/containers/*/*.log, /db/patroni/logs/*.log\n
+          \   parser                     docker\n    tag                        internal\n
+          \   storage.type               filesystem\n    skip_long_lines            on\n
+          \   \n[FILTER]\n    name                       record_modifier\n    match                      internal\n
+          \   record                     sdb_service postgresql    \n    record                     cluster
+          nexus\n    record                     instance nexus-0\n    record                     instance_id
+          ac3a871c-2c7e-44b3-92ac-9daa4a1b1734\n    record                     workspace_id
+          fee4bbf5-342d-4243-b4aa-f0bee508c39a\n    record                     workspace_name
+          postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a\n\n# Output 1: Local logging endpoint.\n[OUTPUT]\n
+          \   name                       http\n    match                      internal\n
+          \   host                       logging.internal.thr3.db.sotoon.ir\n    port                       443\n
+          \   tls                        true\n    uri                        /sdb-pg\n
+          \   tls.verify                 on\n    http_user                  internal-logging-user\n
+          \   http_passwd                gsRe2msbdZFQfdx331fCw2qQp\n    format                     json_lines\n
+          \   storage.total_limit_size   20MB\n    \n    # Retry settings\n    retry_limit
+          \               180\n    \n    # Connection settings\n    net.keepalive              on\n
+          \   net.keepalive_idle_timeout 60\n    net.connect_timeout        10\n\n\n"
+      - name: fluentbit/fluentbit.env
+        mode: "0400"
+        content: enable=false
+      - name: migration.env
+        mode: "0600"
+        content: |
+          MIGRATION_ENABLED=false
+          DATABASE_URI=postgres://postgres:GrcfUHPZK2R05PHb2cVCXg-X0g3-Ds2J@172.30.55.101:5432/postgres
+          ETCD_KEY=/migration/fee4bbf5-342d-4243-b4aa-f0bee508c39a/nexus-81f70d76-e594-4f68-ac6e-0a60f1d8cd63
+          ETCD_ADDRESS=https://internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+          ETCDCTL_USER=nexus-81f70d76-e594-4f68-ac6e-0a60f1d8cd63:mqAw4h8CRdK7zctktqmir-7oms5Nic0l
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-11-03T11:26:55Z"
+    labels:
+      postgresql.db.sotoon.ir/cluster: nexus
+      postgresql.db.sotoon.ir/component: postgresql
+      postgresql.db.sotoon.ir/service: postgresql
+    name: nexus-0
+    namespace: postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+    ownerReferences:
+    - apiVersion: postgresql.db.sotoon.ir/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: PostgresqlInstance
+      name: nexus-0
+      uid: ac3a871c-2c7e-44b3-92ac-9daa4a1b1734
+    resourceVersion: "171487206"
+    uid: 1940901a-7d44-4b84-95eb-edd21ed2f77e
+- apiVersion: v1
+  data:
+    configuration: |
+      files:
+      - name: nft.env
+        mode: "0600"
+        content: |
+          HOST_IP=172.30.55.65
+          READONLY_CHECK_ENABLED=true
+          # Storage thresholds for automatic read-only mode
+          READONLY_THRESHOLD_PERCENT=99
+          NORMAL_THRESHOLD_PERCENT=98
+          READONLY_THRESHOLD_FREE_MB=512
+          NORMAL_THRESHOLD_FREE_MB=1024
+          MONITOR_FS=/
+      - name: nft-hotreload.env
+        mode: "0600"
+        content: |
+          EXCLUDE_PRIMARY_FROM_READER_ENDPOINT=false
+      - name: patroni.yaml
+        mode: "0600"
+        content: "namespace: \"fee4bbf5-342d-4243-b4aa-f0bee508c39a\"\nscope: \"outline-kb-82e3c186-6813-47c2-8246-8a7756e5cd82\"\nname:
+          \"outline-kb-0\"\nlog:\n  type: \"json\"\n  level: 20\n  file_num: 3\n  file_size:
+          10485760 # 10MB. Should be in bytes.\n  dir: \"/db/patroni/logs\"\netcd3:\n  hosts:
+          \"internal.thr3.etcd.postgresql.db.sotoon.ir:2381\"\n  use_proxies: true\n  protocol:
+          \"https\"\n  username: \"outline-kb-82e3c186-6813-47c2-8246-8a7756e5cd82\"\n  password:
+          \"WrYW766C1KIm8ELuSDYwM2ttCbhS_07I\"\nbootstrap:\n  initdb:\n    - encoding: \"UTF8\"\n
+          \   - locale: \"en_US.UTF-8\"\n  dcs:  \n    loop_wait: 10\n    ttl: 30\n    retry_timeout:
+          10\n    max_timeline_history: 2 # 2 is enough here, 100 may be good for debugging
+          purposes\n    primary_start_timeout: 300\n    primary_stop_timeout: 300\n    synchronous_mode:
+          true\n    # patroni will automatically reduce the below config to the number of
+          nodes available\n    # this way, we won't have to reload config for adding/deleting
+          nodes\n    synchronous_node_count: 999\n    failsafe_mode: true\n    ignore_slots:\n
+          \     - type: logical\n    postgresql:\n      use_pg_rewind: true\n      parameters:\n
+          \       archive_command: \"pgbackrest --stanza outline-kb archive-push %p\"\n
+          \       archive_mode: \"on\"\n        archive_timeout: \"900\"\n        effective_cache_size:
+          \"1229MB\"\n        effective_io_concurrency: \"16\"\n        extwlist.custom_path:
+          \"/db/configs/pgextwlist\"\n        local_preload_libraries: \"pgextwlist\"\n
+          \       maintenance_work_mem: \"102MB\"\n        max_connections: \"100\"\n        max_parallel_maintenance_workers:
+          \"1\"\n        max_parallel_workers: \"1\"\n        max_parallel_workers_per_gather:
+          \"1\"\n        max_wal_size: \"1GB\"\n        max_worker_processes: \"4\"\n        min_wal_size:
+          \"256MB\"\n        random_page_cost: \"1.7\"\n        restore_command: \"pgbackrest
+          --stanza outline-kb --repo 1 archive-get %f %p\"\n        shared_buffers: \"410MB\"\n
+          \       shared_preload_libraries: \"pg_stat_statements,timescaledb,pgaudit\"\n
+          \       synchronous_commit: \"remote_apply\"\n        unix_socket_directories:
+          \"/db/patroni/pg.sock.d\"\n        wal_compression: \"zstd\"\n        wal_keep_size:
+          \"1GB\"\n        wal_level: \"replica\"\n        work_mem: \"4MB\"\n      pg_hba:\n
+          \       - local postgres postgres trust\n        - local replication replication
+          trust\n        - local replication rewind trust\n        - host all all 0.0.0.0/0
+          scram-sha-256\n        - host replication replication 0.0.0.0/0 scram-sha-256\n
+          \       - host replication rewind 0.0.0.0/0 scram-sha-256\n        - host replication
+          sdb_admin 0.0.0.0/0 scram-sha-256\n  post_bootstrap: /db/configs/post_bootstrap.sh\npostgresql:\n
+          \ # Used by Patroni once this is (or becomes) a normal, non-remote-sourced cluster:
+          promoted\n  # standby clusters, or any cluster that was never a standby cluster.
+          Uses this cluster's OWN\n  # stanza/repos. Does NOT apply while bootstrap.dcs.standby_cluster
+          is still present/active --\n  # see standby_cluster.create_replica_methods above
+          for that case.\n  create_replica_methods:\n    - basebackup\n    - pgbackrest_outline-kb_repo1\n\n
+          \ # Method config sections below cover BOTH this list and standby_cluster.create_replica_methods\n
+          \ # above -- Patroni resolves a method's command/params from here regardless of
+          which list\n  # referenced its name, so pgbackrest_parent_<parentStanza>_repoN
+          must be defined here too\n  # even though it never appears in create_replica_methods
+          above.\n  basebackup:\n    checkpoint: fast\n  pgbackrest_outline-kb_repo1:\n
+          \   command: pgbackrest --stanza=outline-kb --repo 1 --delta restore\n    keep_data:
+          true\n    no_leader: 1\n    no_params: true\n  authentication:\n    superuser:\n
+          \     username: \"postgres\"\n      password: \"LRBDrWZMpfDguHLjRfzDE3hhy50qt15Y\"\n
+          \   replication:\n      username: \"replication\"\n      password: \"niGpzUSaFp3qyz8i9y4RUPYg-AxO7G3z\"\n
+          \   rewind:\n      username: \"rewind\"\n      password: \"W3ywL57DQe81awsF0o-K4BIpmrmjng9x\"\n
+          \ connect_address: \"172.30.55.65:5432\"\n  listen: \"*:5432\"\n  data_dir: \"/db/data/pg\"\n
+          \ bin_dir: \"/usr/lib/postgresql/18/bin\"\n  use_unix_socket: true\n  use_unix_socket_repl:
+          true\n  pgpass: \"/db/patroni/.pgpass\"\nrestapi:\n  connect_address: \"172.30.55.65:8008\"\n
+          \ listen: \"*:8008\"\n  authentication:\n    username: \"patroni\"\n    password:
+          \"wqelxGAM3EuvxaCKY0ijEE2rEcLhWNg_\"\ntags:\n  clonefrom: true\n"
+      - name: pgbackrest.conf
+        mode: "0600"
+        content: |
+          [global]
+          repo1-type=s3
+          repo1-s3-endpoint=https://s3.thr3.sotoon.ir
+          repo1-s3-uri-style=path
+          repo1-s3-key=35505e44d6c6972827ec74a628e3e577a9a13651
+          repo1-s3-key-secret=a9a146030df22209bfaa4f10828a3a3a57b268677b2f364111eb1ebc3275ea44d4453f5ae0bbb88a
+          repo1-s3-bucket=sdb-pg-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+          repo1-path=/outline-kb-82e3c186-6813-47c2-8246-8a7756e5cd82-enc
+          repo1-retention-full=3
+          repo1-retention-full-type=time
+          repo1-s3-region=eu-west-1
+          repo1-cipher-type=aes-256-cbc
+          repo1-cipher-pass=a8Nr4b0aTyjq-rEB0eDFJg2XPpPhHGqd
+
+          process-max=2
+          log-level-console=info
+          start-fast=y
+          stop-auto=y
+          lock-path=/tmp/
+
+          compress-type=none
+          compress-level=0
+          [global:archive-push]
+          process-max=1
+
+          [global:archive-get]
+          process-max=1
+          archive-get-queue-max=1024MB
+
+          [outline-kb]
+          pg1-path=/db/data/pg
+          pg1-user=postgres
+          pg1-socket-path=/db/patroni/pg.sock.d
+      - name: post_bootstrap.sh
+        mode: "0700"
+        content: "#!/bin/bash\n\npsql -h /db/patroni/pg.sock.d <<'EOF'\nDO $$\nBEGIN\n    CREATE
+          ROLE sdb_admin WITH ENCRYPTED PASSWORD 'kqnqxACsSZw7pVRZinpVNE0aV_cBa5t3' CREATEDB
+          CREATEROLE LOGIN REPLICATION;\n    ALTER ROLE sdb_admin SET extwlist.extensions
+          = \n      'adminpack, amcheck, autoinc,\n      bloom, btree_gin, btree_gist,\n
+          \     citext, cube,\n      dblink, dict_int, dict_xsyn,\n      earthdistance,\n
+          \     file_fdw, fuzzystrmatch,\n      hstore,\n      insert_username, intagg,
+          intarray, isn,\n      jalali_utils,\n      lo, ltree,\n      moddatetime,\n      pageinspect,
+          pg_buffercache, pg_freespacemap, pg_prewarm,\n      pg_repack, pg_stat_statements,
+          pg_trgm, pg_visibility, pgcrypto,\n      pgrowlocks, pgstattuple, plpgsql,\n      pgaudit,\n
+          \     postgis, postgis_raster, postgis_sfcgal, postgis_topology,\n      postgres_fdw,\n
+          \     refint,\n      seg, sslinfo,\n      tablefunc, tcn, timescaledb, timescaledb_toolkit,
+          tsm_system_rows, tsm_system_time,\n      unaccent, uuid-ossp,\n      vector,\n
+          \     xml2';\n    CREATE ROLE sdb_monitoring WITH ENCRYPTED PASSWORD 'dYzDc0fOtbcQ_ZKbfeIQKAAfaTZElZoh'
+          LOGIN;\n    GRANT pg_monitor TO sdb_monitoring;\n    GRANT ALL PRIVILEGES ON SCHEMA
+          public TO sdb_admin WITH GRANT OPTION;\n    \n    GRANT pg_monitor, pg_create_subscription
+          TO sdb_admin WITH ADMIN OPTION;\n    \nEND;\n$$;\nEOF"
+      - name: post_pitr.sh
+        mode: "0700"
+        content: |-
+          #!/bin/bash
+          set -e
+
+          echo "Running post-PITR bootstrap tasks..."
+
+          # Wait for PostgreSQL to be ready
+          until pg_isready -h /db/patroni/pg.sock.d -U postgres; do
+            echo "Waiting for PostgreSQL to be ready..."
+            sleep 2
+          done
+
+          echo "PITR restore completed successfully"
+      - name: postgres_exporter.env
+        mode: "0600"
+        content: |
+          DATA_SOURCE_URI=127.0.0.1:5432/postgres?sslmode=disable
+          # TODO change the user to non Superuser
+          DATA_SOURCE_USER='postgres'
+          DATA_SOURCE_PASS='LRBDrWZMpfDguHLjRfzDE3hhy50qt15Y'
+      - name: scrape_configs.yaml
+        mode: "0600"
+        content: |
+          global:
+            external_labels:
+              workspace_name: "postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              workspace_id: "fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              subnet: "tools"
+              cluster: "outline-kb"
+              instance: "outline-kb-0"
+              instance_id: "bfa9dec5-ae40-4839-9b64-10aba58de8e6"
+              sdb_service: "postgresql"
+              sdb_component: "patroni"
+          scrape_configs:
+            - job_name: node-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9100
+            - job_name: postgres-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9187
+            - job_name: pgbackrest-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9854
+            - job_name: patroni
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8008
+            - job_name: configuration-manager
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8081
+            - job_name: agent
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8091
+            - job_name: migration
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9102
+            - job_name: blackbox-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9115
+            - job_name: 'blackbox-probe-loadbalancer'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.38:5432
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: loadbalancer
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-s3'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - https://s3.thr3.sotoon.ir
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: s3
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-privateendpoint'
+              metrics_path: /probe
+              params:
+                module: [tls_connect]
+              static_configs:
+                - targets:
+                    - api.internal.thr3.db.sotoon.ir:443
+                  labels:
+                    endpoint: controller
+                - targets:
+                    - internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+                  labels:
+                    endpoint: etcd
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: privateendpoint
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-patroni'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - http://127.0.0.1:8008/liveness
+                    - http://127.0.0.1:8008/readiness
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: patroni
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-nft'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.65:54320
+                    - 172.30.55.65:54321
+                    - 172.30.55.65:54322
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: nft
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+      - name: blackbox.yml
+        mode: "0600"
+        content: |
+          modules:
+            tcp_connect:
+              prober: tcp
+              timeout: 5s
+            http_2xx:
+              prober: http
+              timeout: 5s
+              http:
+                method: GET
+                preferred_ip_protocol: ip4
+                fail_if_not_ssl: false
+            tls_connect:
+              prober: tcp
+              timeout: 5s
+              tcp:
+                tls: true
+      - name: stanza.env
+        mode: "0600"
+        content: |
+          STANZA=outline-kb
+          BACKUP_REPOS=1
+      - name: vmagent.env
+        mode: "0600"
+        content: |
+          SCRAPE_CONFIG=/db/configs/scrape_configs.yaml
+          REMOTE_WRITE_URL=https://metrics.internal.thr3.db.sotoon.ir/api/v1/write
+          REMOTE_WRITE_USERNAME=sdb-pg-writer
+          REMOTE_WRITE_PASSWORD=dIa4B2aGTz2gm9FGewfaKe12REV6YP
+      - name: pgextwlist/pg_repack/after-create.sql
+        mode: "0600"
+        content: |
+          -- pg_repack after-create SQL script
+          -- Generated for cluster: outline-kb
+
+          -- Grant necessary permissions for pg_repack
+          GRANT ALL ON SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.primary_keys to sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.tables to sdb_admin WITH GRANT OPTION;
+      - name: pgextwlist/postgres_fdw/after-create.sql
+        mode: "0600"
+        content: |-
+          -- postgres_fdw after-create SQL script
+          -- Grant necessary permissions for postgres_fdw
+          GRANT USAGE ON FOREIGN DATA WRAPPER postgres_fdw TO sdb_admin WITH GRANT OPTION;
+      - name: docker-compose.env
+        mode: "0600"
+        content: |
+          SHM_SIZE=613
+      - name: fluentbit/fluentbit.conf
+        mode: "0400"
+        content: "[SERVICE]\n    flush                      15\n    log_level                  warning\n
+          \   parsers_file               /etc/fluent-bit/parsers.conf\n    storage.path
+          \              /var/lib/fluent-bit/storage/sdb-pg-outline-kb-0\n    storage.max_chunks_up
+          \     20\n\n    # Scheduler settings for handling retry logic.\n    scheduler.cap
+          \             10\n    scheduler.base             10\n    \n[INPUT]\n    name                       tail\n
+          \   path                       /var/lib/docker/containers/*/*.log, /db/patroni/logs/*.log\n
+          \   parser                     docker\n    tag                        internal\n
+          \   storage.type               filesystem\n    skip_long_lines            on\n
+          \   \n[FILTER]\n    name                       record_modifier\n    match                      internal\n
+          \   record                     sdb_service postgresql    \n    record                     cluster
+          outline-kb\n    record                     instance outline-kb-0\n    record                     instance_id
+          bfa9dec5-ae40-4839-9b64-10aba58de8e6\n    record                     workspace_id
+          fee4bbf5-342d-4243-b4aa-f0bee508c39a\n    record                     workspace_name
+          postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a\n\n# Output 1: Local logging endpoint.\n[OUTPUT]\n
+          \   name                       http\n    match                      internal\n
+          \   host                       logging.internal.thr3.db.sotoon.ir\n    port                       443\n
+          \   tls                        true\n    uri                        /sdb-pg\n
+          \   tls.verify                 on\n    http_user                  internal-logging-user\n
+          \   http_passwd                gsRe2msbdZFQfdx331fCw2qQp\n    format                     json_lines\n
+          \   storage.total_limit_size   20MB\n    \n    # Retry settings\n    retry_limit
+          \               180\n    \n    # Connection settings\n    net.keepalive              on\n
+          \   net.keepalive_idle_timeout 60\n    net.connect_timeout        10\n\n\n"
+      - name: fluentbit/fluentbit.env
+        mode: "0400"
+        content: enable=false
+      - name: migration.env
+        mode: "0600"
+        content: |
+          MIGRATION_ENABLED=false
+          DATABASE_URI=postgres://postgres:LRBDrWZMpfDguHLjRfzDE3hhy50qt15Y@172.30.55.65:5432/postgres
+          ETCD_KEY=/migration/fee4bbf5-342d-4243-b4aa-f0bee508c39a/outline-kb-82e3c186-6813-47c2-8246-8a7756e5cd82
+          ETCD_ADDRESS=https://internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+          ETCDCTL_USER=outline-kb-82e3c186-6813-47c2-8246-8a7756e5cd82:WrYW766C1KIm8ELuSDYwM2ttCbhS_07I
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-11-08T11:16:47Z"
+    labels:
+      postgresql.db.sotoon.ir/cluster: outline-kb
+      postgresql.db.sotoon.ir/component: postgresql
+      postgresql.db.sotoon.ir/service: postgresql
+    name: outline-kb-0
+    namespace: postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+    ownerReferences:
+    - apiVersion: postgresql.db.sotoon.ir/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: PostgresqlInstance
+      name: outline-kb-0
+      uid: bfa9dec5-ae40-4839-9b64-10aba58de8e6
+    resourceVersion: "171487220"
+    uid: c4e07044-9496-48e1-9f75-37091f0b5b82
+- apiVersion: v1
+  data:
+    configuration: |
+      files:
+      - name: nft.env
+        mode: "0600"
+        content: |
+          HOST_IP=172.30.55.44
+          READONLY_CHECK_ENABLED=true
+          # Storage thresholds for automatic read-only mode
+          READONLY_THRESHOLD_PERCENT=99
+          NORMAL_THRESHOLD_PERCENT=98
+          READONLY_THRESHOLD_FREE_MB=512
+          NORMAL_THRESHOLD_FREE_MB=1024
+          MONITOR_FS=/
+      - name: nft-hotreload.env
+        mode: "0600"
+        content: |
+          EXCLUDE_PRIMARY_FROM_READER_ENDPOINT=false
+      - name: patroni.yaml
+        mode: "0600"
+        content: "namespace: \"fee4bbf5-342d-4243-b4aa-f0bee508c39a\"\nscope: \"sonarqube-b9368b26-1876-44a1-946b-8b6d0f2e9876\"\nname:
+          \"sonarqube-0\"\nlog:\n  type: \"json\"\n  level: 20\n  file_num: 3\n  file_size:
+          10485760 # 10MB. Should be in bytes.\n  dir: \"/db/patroni/logs\"\netcd3:\n  hosts:
+          \"internal.thr3.etcd.postgresql.db.sotoon.ir:2381\"\n  use_proxies: true\n  protocol:
+          \"https\"\n  username: \"sonarqube-b9368b26-1876-44a1-946b-8b6d0f2e9876\"\n  password:
+          \"2oICEzCf6ZQjxFECWZRJQgSkRb8SQvDi\"\nbootstrap:\n  initdb:\n    - encoding: \"UTF8\"\n
+          \   - locale: \"en_US.UTF-8\"\n  dcs:  \n    loop_wait: 10\n    ttl: 30\n    retry_timeout:
+          10\n    max_timeline_history: 2 # 2 is enough here, 100 may be good for debugging
+          purposes\n    primary_start_timeout: 300\n    primary_stop_timeout: 300\n    synchronous_mode:
+          true\n    # patroni will automatically reduce the below config to the number of
+          nodes available\n    # this way, we won't have to reload config for adding/deleting
+          nodes\n    synchronous_node_count: 999\n    failsafe_mode: true\n    ignore_slots:\n
+          \     - type: logical\n    postgresql:\n      use_pg_rewind: true\n      parameters:\n
+          \       archive_command: \"pgbackrest --stanza sonarqube archive-push %p\"\n        archive_mode:
+          \"on\"\n        archive_timeout: \"900\"\n        effective_cache_size: \"1229MB\"\n
+          \       effective_io_concurrency: \"16\"\n        extwlist.custom_path: \"/db/configs/pgextwlist\"\n
+          \       local_preload_libraries: \"pgextwlist\"\n        maintenance_work_mem:
+          \"102MB\"\n        max_connections: \"100\"\n        max_parallel_maintenance_workers:
+          \"1\"\n        max_parallel_workers: \"1\"\n        max_parallel_workers_per_gather:
+          \"1\"\n        max_wal_size: \"1GB\"\n        max_worker_processes: \"4\"\n        min_wal_size:
+          \"256MB\"\n        random_page_cost: \"1.7\"\n        restore_command: \"pgbackrest
+          --stanza sonarqube --repo 1 archive-get %f %p\"\n        shared_buffers: \"410MB\"\n
+          \       shared_preload_libraries: \"pg_stat_statements,timescaledb,pgaudit\"\n
+          \       synchronous_commit: \"remote_apply\"\n        unix_socket_directories:
+          \"/db/patroni/pg.sock.d\"\n        wal_compression: \"zstd\"\n        wal_keep_size:
+          \"1GB\"\n        wal_level: \"replica\"\n        work_mem: \"4MB\"\n      pg_hba:\n
+          \       - local postgres postgres trust\n        - local replication replication
+          trust\n        - local replication rewind trust\n        - host all all 0.0.0.0/0
+          scram-sha-256\n        - host replication replication 0.0.0.0/0 scram-sha-256\n
+          \       - host replication rewind 0.0.0.0/0 scram-sha-256\n        - host replication
+          sdb_admin 0.0.0.0/0 scram-sha-256\n  post_bootstrap: /db/configs/post_bootstrap.sh\npostgresql:\n
+          \ # Used by Patroni once this is (or becomes) a normal, non-remote-sourced cluster:
+          promoted\n  # standby clusters, or any cluster that was never a standby cluster.
+          Uses this cluster's OWN\n  # stanza/repos. Does NOT apply while bootstrap.dcs.standby_cluster
+          is still present/active --\n  # see standby_cluster.create_replica_methods above
+          for that case.\n  create_replica_methods:\n    - basebackup\n    - pgbackrest_sonarqube_repo1\n\n
+          \ # Method config sections below cover BOTH this list and standby_cluster.create_replica_methods\n
+          \ # above -- Patroni resolves a method's command/params from here regardless of
+          which list\n  # referenced its name, so pgbackrest_parent_<parentStanza>_repoN
+          must be defined here too\n  # even though it never appears in create_replica_methods
+          above.\n  basebackup:\n    checkpoint: fast\n  pgbackrest_sonarqube_repo1:\n    command:
+          pgbackrest --stanza=sonarqube --repo 1 --delta restore\n    keep_data: true\n
+          \   no_leader: 1\n    no_params: true\n  authentication:\n    superuser:\n      username:
+          \"postgres\"\n      password: \"wzOsDm-C9sbAGlnWrbHQs0RPqVDVc6OI\"\n    replication:\n
+          \     username: \"replication\"\n      password: \"szdn0nRTpDzggwt2dYSzweA4Qa3xYsK6\"\n
+          \   rewind:\n      username: \"rewind\"\n      password: \"LHQhfd45I8x75ld0eKqOogE_l-HFmNzo\"\n
+          \ connect_address: \"172.30.55.44:5432\"\n  listen: \"*:5432\"\n  data_dir: \"/db/data/pg\"\n
+          \ bin_dir: \"/usr/lib/postgresql/18/bin\"\n  use_unix_socket: true\n  use_unix_socket_repl:
+          true\n  pgpass: \"/db/patroni/.pgpass\"\nrestapi:\n  connect_address: \"172.30.55.44:8008\"\n
+          \ listen: \"*:8008\"\n  authentication:\n    username: \"patroni\"\n    password:
+          \"hcxebGbgHe6fKFf0UEGsTq7xAlv0OkKz\"\ntags:\n  clonefrom: true\n"
+      - name: pgbackrest.conf
+        mode: "0600"
+        content: |
+          [global]
+          repo1-type=s3
+          repo1-s3-endpoint=https://s3.thr3.sotoon.ir
+          repo1-s3-uri-style=path
+          repo1-s3-key=35505e44d6c6972827ec74a628e3e577a9a13651
+          repo1-s3-key-secret=a9a146030df22209bfaa4f10828a3a3a57b268677b2f364111eb1ebc3275ea44d4453f5ae0bbb88a
+          repo1-s3-bucket=sdb-pg-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+          repo1-path=/sonarqube-b9368b26-1876-44a1-946b-8b6d0f2e9876-enc
+          repo1-retention-full=3
+          repo1-retention-full-type=time
+          repo1-s3-region=eu-west-1
+          repo1-cipher-type=aes-256-cbc
+          repo1-cipher-pass=sWrGrGfYNrjU6_nwN9JYNDyRLAeQEJ6x
+
+          process-max=2
+          log-level-console=info
+          start-fast=y
+          stop-auto=y
+          lock-path=/tmp/
+
+          compress-type=none
+          compress-level=0
+          [global:archive-push]
+          process-max=1
+
+          [global:archive-get]
+          process-max=1
+          archive-get-queue-max=1024MB
+
+          [sonarqube]
+          pg1-path=/db/data/pg
+          pg1-user=postgres
+          pg1-socket-path=/db/patroni/pg.sock.d
+      - name: post_bootstrap.sh
+        mode: "0700"
+        content: "#!/bin/bash\n\npsql -h /db/patroni/pg.sock.d <<'EOF'\nDO $$\nBEGIN\n    CREATE
+          ROLE sdb_admin WITH ENCRYPTED PASSWORD '8shonJTrtiB64Kjn17lfB3mx3GEggsOc' CREATEDB
+          CREATEROLE LOGIN REPLICATION;\n    ALTER ROLE sdb_admin SET extwlist.extensions
+          = \n      'adminpack, amcheck, autoinc,\n      bloom, btree_gin, btree_gist,\n
+          \     citext, cube,\n      dblink, dict_int, dict_xsyn,\n      earthdistance,\n
+          \     file_fdw, fuzzystrmatch,\n      hstore,\n      insert_username, intagg,
+          intarray, isn,\n      jalali_utils,\n      lo, ltree,\n      moddatetime,\n      pageinspect,
+          pg_buffercache, pg_freespacemap, pg_prewarm,\n      pg_repack, pg_stat_statements,
+          pg_trgm, pg_visibility, pgcrypto,\n      pgrowlocks, pgstattuple, plpgsql,\n      pgaudit,\n
+          \     postgis, postgis_raster, postgis_sfcgal, postgis_topology,\n      postgres_fdw,\n
+          \     refint,\n      seg, sslinfo,\n      tablefunc, tcn, timescaledb, timescaledb_toolkit,
+          tsm_system_rows, tsm_system_time,\n      unaccent, uuid-ossp,\n      vector,\n
+          \     xml2';\n    CREATE ROLE sdb_monitoring WITH ENCRYPTED PASSWORD 'upsg0W3H9NFNTo8QFK_rkTEmaf0sKPZW'
+          LOGIN;\n    GRANT pg_monitor TO sdb_monitoring;\n    GRANT ALL PRIVILEGES ON SCHEMA
+          public TO sdb_admin WITH GRANT OPTION;\n    \n    GRANT pg_monitor, pg_create_subscription
+          TO sdb_admin WITH ADMIN OPTION;\n    \nEND;\n$$;\nEOF"
+      - name: post_pitr.sh
+        mode: "0700"
+        content: |-
+          #!/bin/bash
+          set -e
+
+          echo "Running post-PITR bootstrap tasks..."
+
+          # Wait for PostgreSQL to be ready
+          until pg_isready -h /db/patroni/pg.sock.d -U postgres; do
+            echo "Waiting for PostgreSQL to be ready..."
+            sleep 2
+          done
+
+          echo "PITR restore completed successfully"
+      - name: postgres_exporter.env
+        mode: "0600"
+        content: |
+          DATA_SOURCE_URI=127.0.0.1:5432/postgres?sslmode=disable
+          # TODO change the user to non Superuser
+          DATA_SOURCE_USER='postgres'
+          DATA_SOURCE_PASS='wzOsDm-C9sbAGlnWrbHQs0RPqVDVc6OI'
+      - name: scrape_configs.yaml
+        mode: "0600"
+        content: |
+          global:
+            external_labels:
+              workspace_name: "postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              workspace_id: "fee4bbf5-342d-4243-b4aa-f0bee508c39a"
+              subnet: "tools"
+              cluster: "sonarqube"
+              instance: "sonarqube-0"
+              instance_id: "d7f6677f-4e06-4947-8054-8b952e95ed61"
+              sdb_service: "postgresql"
+              sdb_component: "patroni"
+          scrape_configs:
+            - job_name: node-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9100
+            - job_name: postgres-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9187
+            - job_name: pgbackrest-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9854
+            - job_name: patroni
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8008
+            - job_name: configuration-manager
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8081
+            - job_name: agent
+              static_configs:
+                - targets:
+                    - 127.0.0.1:8091
+            - job_name: migration
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9102
+            - job_name: blackbox-exporter
+              static_configs:
+                - targets:
+                    - 127.0.0.1:9115
+            - job_name: 'blackbox-probe-loadbalancer'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.191:5432
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: loadbalancer
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-s3'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - https://s3.thr3.sotoon.ir
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: s3
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-privateendpoint'
+              metrics_path: /probe
+              params:
+                module: [tls_connect]
+              static_configs:
+                - targets:
+                    - api.internal.thr3.db.sotoon.ir:443
+                  labels:
+                    endpoint: controller
+                - targets:
+                    - internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+                  labels:
+                    endpoint: etcd
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: privateendpoint
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-patroni'
+              metrics_path: /probe
+              params:
+                module: [http_2xx]
+              static_configs:
+                - targets:
+                    - http://127.0.0.1:8008/liveness
+                    - http://127.0.0.1:8008/readiness
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: patroni
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+            - job_name: 'blackbox-probe-nft'
+              metrics_path: /probe
+              params:
+                module: [tcp_connect]
+              static_configs:
+                - targets:
+                    - 172.30.55.44:54320
+                    - 172.30.55.44:54321
+                    - 172.30.55.44:54322
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: target
+                - target_label: probe_type
+                  replacement: nft
+                - target_label: __address__
+                  replacement: 127.0.0.1:9115
+      - name: blackbox.yml
+        mode: "0600"
+        content: |
+          modules:
+            tcp_connect:
+              prober: tcp
+              timeout: 5s
+            http_2xx:
+              prober: http
+              timeout: 5s
+              http:
+                method: GET
+                preferred_ip_protocol: ip4
+                fail_if_not_ssl: false
+            tls_connect:
+              prober: tcp
+              timeout: 5s
+              tcp:
+                tls: true
+      - name: stanza.env
+        mode: "0600"
+        content: |
+          STANZA=sonarqube
+          BACKUP_REPOS=1
+      - name: vmagent.env
+        mode: "0600"
+        content: |
+          SCRAPE_CONFIG=/db/configs/scrape_configs.yaml
+          REMOTE_WRITE_URL=https://metrics.internal.thr3.db.sotoon.ir/api/v1/write
+          REMOTE_WRITE_USERNAME=sdb-pg-writer
+          REMOTE_WRITE_PASSWORD=dIa4B2aGTz2gm9FGewfaKe12REV6YP
+      - name: pgextwlist/pg_repack/after-create.sql
+        mode: "0600"
+        content: |
+          -- pg_repack after-create SQL script
+          -- Generated for cluster: sonarqube
+
+          -- Grant necessary permissions for pg_repack
+          GRANT ALL ON SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA repack TO sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.primary_keys to sdb_admin WITH GRANT OPTION;
+          GRANT SELECT on repack.tables to sdb_admin WITH GRANT OPTION;
+      - name: pgextwlist/postgres_fdw/after-create.sql
+        mode: "0600"
+        content: |-
+          -- postgres_fdw after-create SQL script
+          -- Grant necessary permissions for postgres_fdw
+          GRANT USAGE ON FOREIGN DATA WRAPPER postgres_fdw TO sdb_admin WITH GRANT OPTION;
+      - name: docker-compose.env
+        mode: "0600"
+        content: |
+          SHM_SIZE=613
+      - name: fluentbit/fluentbit.conf
+        mode: "0400"
+        content: "[SERVICE]\n    flush                      15\n    log_level                  warning\n
+          \   parsers_file               /etc/fluent-bit/parsers.conf\n    storage.path
+          \              /var/lib/fluent-bit/storage/sdb-pg-sonarqube-0\n    storage.max_chunks_up
+          \     20\n\n    # Scheduler settings for handling retry logic.\n    scheduler.cap
+          \             10\n    scheduler.base             10\n    \n[INPUT]\n    name                       tail\n
+          \   path                       /var/lib/docker/containers/*/*.log, /db/patroni/logs/*.log\n
+          \   parser                     docker\n    tag                        internal\n
+          \   storage.type               filesystem\n    skip_long_lines            on\n
+          \   \n[FILTER]\n    name                       record_modifier\n    match                      internal\n
+          \   record                     sdb_service postgresql    \n    record                     cluster
+          sonarqube\n    record                     instance sonarqube-0\n    record                     instance_id
+          d7f6677f-4e06-4947-8054-8b952e95ed61\n    record                     workspace_id
+          fee4bbf5-342d-4243-b4aa-f0bee508c39a\n    record                     workspace_name
+          postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a\n\n# Output 1: Local logging endpoint.\n[OUTPUT]\n
+          \   name                       http\n    match                      internal\n
+          \   host                       logging.internal.thr3.db.sotoon.ir\n    port                       443\n
+          \   tls                        true\n    uri                        /sdb-pg\n
+          \   tls.verify                 on\n    http_user                  internal-logging-user\n
+          \   http_passwd                gsRe2msbdZFQfdx331fCw2qQp\n    format                     json_lines\n
+          \   storage.total_limit_size   20MB\n    \n    # Retry settings\n    retry_limit
+          \               180\n    \n    # Connection settings\n    net.keepalive              on\n
+          \   net.keepalive_idle_timeout 60\n    net.connect_timeout        10\n\n\n"
+      - name: fluentbit/fluentbit.env
+        mode: "0400"
+        content: enable=false
+      - name: migration.env
+        mode: "0600"
+        content: |
+          MIGRATION_ENABLED=false
+          DATABASE_URI=postgres://postgres:wzOsDm-C9sbAGlnWrbHQs0RPqVDVc6OI@172.30.55.44:5432/postgres
+          ETCD_KEY=/migration/fee4bbf5-342d-4243-b4aa-f0bee508c39a/sonarqube-b9368b26-1876-44a1-946b-8b6d0f2e9876
+          ETCD_ADDRESS=https://internal.thr3.etcd.postgresql.db.sotoon.ir:2381
+          ETCDCTL_USER=sonarqube-b9368b26-1876-44a1-946b-8b6d0f2e9876:2oICEzCf6ZQjxFECWZRJQgSkRb8SQvDi
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-11-08T12:12:12Z"
+    labels:
+      postgresql.db.sotoon.ir/cluster: sonarqube
+      postgresql.db.sotoon.ir/component: postgresql
+      postgresql.db.sotoon.ir/service: postgresql
+    name: sonarqube-0
+    namespace: postgresql-fee4bbf5-342d-4243-b4aa-f0bee508c39a
+    ownerReferences:
+    - apiVersion: postgresql.db.sotoon.ir/v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: PostgresqlInstance
+      name: sonarqube-0
+      uid: d7f6677f-4e06-4947-8054-8b952e95ed61
+    resourceVersion: "171487226"
+    uid: 7ed49e30-1036-4f04-84e5-f52aa7bec2c1
+kind: List
+metadata:
+  resourceVersion: ""
