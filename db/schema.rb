@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -556,14 +556,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_090000) do
   end
 
   create_table "credit_cards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.decimal "annual_fee", precision: 10, scale: 2
+    t.decimal "annual_fee", precision: 19, scale: 4
     t.decimal "apr", precision: 10, scale: 2
-    t.decimal "available_credit", precision: 10, scale: 2
+    t.decimal "available_credit", precision: 19, scale: 4
     t.datetime "created_at", null: false
     t.integer "due_day"
     t.date "expiration_date"
     t.jsonb "locked_attributes", default: {}
-    t.decimal "minimum_payment", precision: 10, scale: 2
+    t.decimal "minimum_payment", precision: 19, scale: 4
     t.integer "statement_close_day"
     t.string "subtype"
     t.datetime "updated_at", null: false

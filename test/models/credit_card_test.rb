@@ -18,6 +18,14 @@ class CreditCardTest < ActiveSupport::TestCase
     assert_nil CreditCard.debt_from_available_credit(credit_limit: BigDecimal("0"), available_credit: BigDecimal("10"), clamp_overpayment: true)
   end
 
+  test "amounts hold large-unit currencies" do
+    account = families(:dylan_family).accounts.create!(name: "IRR card", balance: 0, currency: "IRR",
+      accountable: CreditCard.new(available_credit: 500_000_000, minimum_payment: 125_000_000, annual_fee: 2_500_000_000))
+    card = account.accountable.reload
+
+    assert_equal [ 500_000_000, 125_000_000, 2_500_000_000 ], [ card.available_credit, card.minimum_payment, card.annual_fee ]
+  end
+
   test "statement cycle days are bounded to a real day of the month" do
     card = CreditCard.new
 
