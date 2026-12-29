@@ -47,7 +47,8 @@ module Family::AutoTransferMatchable
     restrict_cross_currency_to_linked_accounts: false,
     require_common_writer: false,
     exclude_same_connection_pairs: false,
-    require_compatible_categories: false
+    require_compatible_categories: false,
+    exclude_provider_decided: false
   )
     date_window = coerce_transfer_match_date_window!(date_window)
     exchange_rate_tolerance = coerce_transfer_match_exchange_rate_tolerance!(exchange_rate_tolerance)
@@ -72,6 +73,7 @@ module Family::AutoTransferMatchable
         require_common_writer:,
         exclude_same_connection_pairs:,
         require_compatible_categories:,
+        exclude_provider_decided:,
         lower_exchange_rate_bound: 1 - exchange_rate_tolerance,
         upper_exchange_rate_bound: 1 + exchange_rate_tolerance
       }
@@ -119,6 +121,10 @@ module Family::AutoTransferMatchable
   def auto_match_transfers!(account: nil, exchange_rate_tolerance: Family::AutoTransferMatchable.exchange_rate_tolerance)
     return if auto_match_transfers_disabled?
 
+    # Pairs the bank feed already knows are linked first, so a guess below
+    # can't claim one of their legs.
+    peered_transfers = SimplefinEntry::TransferPeers.new(self).match!
+
     # Exclude already matched transfers. Cross-currency FX-tolerance matching is
     # restricted to provider-linked accounts ONLY on this automatic path -- a
     # coincidental amount/FX-rate match applied here has no human reviewing it
@@ -143,7 +149,9 @@ module Family::AutoTransferMatchable
       # money. One uncategorized leg still matches, since providers often
       # categorize only one side. Exact same-currency pairs, and pairs on a route
       # the user has confirmed before, are not affected.
-      require_compatible_categories: true
+      require_compatible_categories: true,
+      # A leg the feed paired, or says went to someone else, is not guessed at.
+      exclude_provider_decided: true
     )
 
     # Track which transactions we've already matched to avoid duplicates
@@ -168,7 +176,7 @@ module Family::AutoTransferMatchable
       end
     end
 
-    sync_principal_only_loan_accounts(created_transfers)
+    sync_principal_only_loan_accounts(peered_transfers + created_transfers)
   end
 
   private
@@ -202,7 +210,8 @@ module Family::AutoTransferMatchable
         date_window: TRANSFER_HINT_DATE_WINDOW,
         exchange_rate_tolerance: TRANSFER_HINT_EXCHANGE_RATE_TOLERANCE,
         transaction_ids: unmatched_ids,
-        include_rejected: false
+        include_rejected: false,
+        exclude_provider_decided: true
       ).to_a
       return [] if candidates.empty?
 
@@ -324,6 +333,22 @@ module Family::AutoTransferMatchable
       "(:exclude_same_connection_pairs = FALSE OR NOT (#{exclusions.map { |sql| "(#{sql})" }.join(" OR ")}))"
     end
 
+    # With :exclude_provider_decided, drops pairs where either leg is one a
+    # SimpleFIN bridge has decided (SimplefinEntry::TransferPeers): paired with a
+    # known other leg, or sent to / received from someone who isn't the user.
+    # The manual dialog leaves it off, so the user can still pair them by hand.
+    def provider_decided_condition_sql
+      <<~SQL.squish
+        (:exclude_provider_decided = FALSE OR NOT EXISTS (
+          SELECT 1 FROM transactions decided_txns
+          WHERE
+            decided_txns.id IN (inflow_candidates.entryable_id, outflow_candidates.entryable_id) AND
+            (decided_txns.extra->'simplefin'->'extra'->>'transfer_peer' IS NOT NULL OR
+              decided_txns.extra->'simplefin'->'extra'->>'transfer' = 'external')
+        ))
+      SQL
+    end
+
     # Mirrors Account.writable_by for the `writers` row: owner or full_control share.
     def writer_can_write_sql(accounts_alias)
       <<~SQL.squish
@@ -432,6 +457,7 @@ module Family::AutoTransferMatchable
             )) AND
             (:include_rejected = TRUE OR rejected_transfers.id IS NULL) AND
             #{provider_exclusion_condition} AND
+            #{provider_decided_condition_sql} AND
             #{common_writer_condition_sql}
           UNION ALL
           SELECT
@@ -535,6 +561,7 @@ module Family::AutoTransferMatchable
               inflow_txns.category_id = outflow_txns.category_id
             ) AND
             #{provider_exclusion_condition} AND
+            #{provider_decided_condition_sql} AND
             #{common_writer_condition_sql}
         ) transfer_match_candidates
         ORDER BY transfer_match_candidates.match_rank ASC, transfer_match_candidates.date_diff ASC
